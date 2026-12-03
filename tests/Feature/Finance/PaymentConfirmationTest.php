@@ -180,8 +180,11 @@ class PaymentConfirmationTest extends TestCase
             ->get(route('expenses.index', ['month' => '2026-10']))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('totals.payable_count', 2)
-                ->where('totals.payable_cents', 102_550)
+                ->where('totals.payable_cents', $this->sharesOf($byLeticia)[$this->bruno->id] + $this->sharesOf($alsoByLeticia)[$this->bruno->id])
+                ->where('totals.payable_total_cents', 102_550)
             );
+
+        $this->assertLessThan(102_550, $this->sharesOf($byLeticia)[$this->bruno->id] + $this->sharesOf($alsoByLeticia)[$this->bruno->id]);
 
         $this->actingAs($this->bruno)
             ->post(route('expenses.pay-all', ['month' => '2026-10']))

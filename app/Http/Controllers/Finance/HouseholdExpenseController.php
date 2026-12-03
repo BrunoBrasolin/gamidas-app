@@ -70,7 +70,13 @@ class HouseholdExpenseController extends Controller
                 ->map(fn ($total) => (int) $total),
             'awaiting_amount_count' => (clone $query)->awaitingAmount()->count(),
             'payable_count' => (clone $payable)->count(),
-            'payable_cents' => (int) (clone $payable)->sum('amount_cents'),
+            // What "Pagar tudo" costs the user: only their share, since the
+            // creator paid the bill and the other member pays back their part.
+            'payable_cents' => (int) ExpenseShare::query()
+                ->whereIn('expense_occurrence_id', (clone $payable)->select('expense_occurrences.id'))
+                ->where('user_id', $user->id)
+                ->sum('amount_cents'),
+            'payable_total_cents' => (int) (clone $payable)->sum('amount_cents'),
         ];
 
         return Inertia::render('expenses/index', [

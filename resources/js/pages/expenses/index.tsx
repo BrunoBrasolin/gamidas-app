@@ -70,6 +70,7 @@ type Props = {
         awaiting_amount_count: number;
         payable_count: number;
         payable_cents: number;
+        payable_total_cents: number;
     };
     summary: HouseholdMonthSummary;
     members: Member[];
@@ -431,8 +432,40 @@ export default function ExpensesIndex({
                             <Card className="py-4">
                                 <CardContent className="space-y-3 px-4 text-sm">
                                     <div className="flex justify-between font-medium">
-                                        <span>Total do mês</span>
+                                        <span>
+                                            Total {hasFilters && 'filtrado '}
+                                            do mês
+                                        </span>
                                         <Money cents={totals.total_cents} />
+                                    </div>
+                                    {members.map((member) => (
+                                        <div
+                                            key={member.user_id}
+                                            className="flex justify-between"
+                                        >
+                                            <span className="text-muted-foreground">
+                                                Parte de {member.first_name}
+                                            </span>
+                                            <Money
+                                                cents={
+                                                    totals.members[
+                                                        member.user_id
+                                                    ] ?? 0
+                                                }
+                                            />
+                                        </div>
+                                    ))}
+                                    <div className="flex justify-between text-xs text-muted-foreground">
+                                        <span>
+                                            Pago{' '}
+                                            <Money cents={totals.paid_cents} />
+                                        </span>
+                                        <span>
+                                            Pendente{' '}
+                                            <Money
+                                                cents={totals.pending_cents}
+                                            />
+                                        </span>
                                     </div>
                                     <PayAllButton
                                         filters={filters}
@@ -494,10 +527,12 @@ function PayAllButton({
                     {totals.payable_count === 1
                         ? '1 despesa pendente'
                         : `${totals.payable_count} despesas pendentes`}{' '}
-                    de {formatMonth(filters.month)}, somando{' '}
-                    <Money cents={totals.payable_cents} />, serão marcadas como
-                    pagas por você. Despesas que você cadastrou continuam
-                    aguardando a confirmação do outro membro.
+                    de {formatMonth(filters.month)} serão marcadas como pagas
+                    por você. Sua parte nelas soma{' '}
+                    <Money cents={totals.payable_cents} /> (de{' '}
+                    <Money cents={totals.payable_total_cents} /> no total).
+                    Despesas que você cadastrou continuam aguardando a
+                    confirmação do outro membro.
                     {skipped > 0 &&
                         ` ${skipped === 1 ? '1 conta sem valor definido fica' : `${skipped} contas sem valor definido ficam`} de fora.`}
                 </>

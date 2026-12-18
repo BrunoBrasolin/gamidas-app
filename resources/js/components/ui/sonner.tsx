@@ -4,14 +4,14 @@ import { useAppearance } from '@/hooks/use-appearance';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
 function Toaster({ ...props }: ToasterProps) {
-    const { appearance } = useAppearance();
+    const { appearance, resolvedAppearance } = useAppearance();
 
     useFlashToast();
     useGlobalFeedback();
 
     return (
         <Sonner
-            theme={appearance === 'dune' ? 'dark' : appearance}
+            theme={appearance === 'system' ? 'system' : resolvedAppearance}
             className="toaster group"
             position="bottom-right"
             style={

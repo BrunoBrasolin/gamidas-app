@@ -242,6 +242,382 @@
     }
 }
 
+/*
+ * The Lag Monitor looks, brought over as dark themes. Like Duna, each sits on
+ * top of `.dark` (both classes are set) and only re-tints the tokens plus a
+ * few decorations. Original art only: no logos or characters.
+ */
+@media screen {
+    /* "Neo-Tóquio": red-on-black cyberpunk HUD with scanlines and cut corners. */
+    .neo-tokyo {
+        --background: #0b0608;
+        --foreground: #f2e9e4;
+        --card: #140a0e;
+        --card-foreground: #f2e9e4;
+        --popover: #1d0c13;
+        --popover-foreground: #f2e9e4;
+        --primary: #e8132b;
+        --primary-foreground: #ffffff;
+        --secondary: #1d0c13;
+        --secondary-foreground: #f2e9e4;
+        --muted: #1d0c13;
+        --muted-foreground: #a89a96;
+        --accent: #2a1018;
+        --accent-foreground: #f2e9e4;
+        --destructive: #7a1020;
+        --destructive-foreground: #ff2d4b;
+        --border: #3a1a22;
+        --input: #4a2029;
+        --ring: #19d3f0;
+        --radius: 0.125rem;
+        --chart-1: #5a8cff;
+        --chart-2: #f0449a;
+        --chart-3: #7fb020;
+        --chart-4: #ffb020;
+        --chart-5: #19d3f0;
+        --sidebar: #0f080b;
+        --sidebar-foreground: #e9dfdb;
+        --sidebar-primary: #e8132b;
+        --sidebar-primary-foreground: #ffffff;
+        --sidebar-accent: #24101a;
+        --sidebar-accent-foreground: #ffffff;
+        --sidebar-border: #2a1219;
+        --sidebar-ring: #19d3f0;
+        --paper: #120a0d;
+        --paper-edge: #2a1219;
+        --ink: #efe5e0;
+        --ink-soft: #a89a96;
+    }
+
+    html.neo-tokyo body,
+    html.neo-tokyo [data-slot='sidebar-inset'] {
+        background-image:
+            repeating-linear-gradient(
+                to bottom,
+                rgb(255 255 255 / 0.018) 0 1px,
+                transparent 1px 3px
+            ),
+            radial-gradient(
+                ellipse 60% 40% at 0% 0%,
+                rgb(232 19 43 / 0.16),
+                transparent 70%
+            );
+        background-attachment: fixed;
+    }
+
+    /* Cards with a clipped corner and a bright bracket on the opposite one. */
+    html.neo-tokyo [data-slot='card'] {
+        border-radius: 0;
+        clip-path: polygon(
+            0 0,
+            calc(100% - 14px) 0,
+            100% 14px,
+            100% 100%,
+            0 100%
+        );
+        background-image:
+            linear-gradient(var(--primary), var(--primary)),
+            linear-gradient(var(--primary), var(--primary));
+        background-size:
+            16px 2px,
+            2px 16px;
+        background-position: 0 0;
+        background-repeat: no-repeat;
+    }
+
+    html.neo-tokyo [data-sidebar='group-label'] {
+        font-family:
+            ui-monospace, 'Cascadia Mono', 'Fira Code', 'DejaVu Sans Mono',
+            monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.18em;
+        font-size: 0.65rem;
+        color: #e8132b;
+    }
+
+    html.neo-tokyo ::selection {
+        background: rgb(232 19 43 / 0.45);
+    }
+
+    /* "X-Men": comic panels — yellow and blue, black ink outlines, halftone. */
+    .mutant {
+        --background: #070d26;
+        --foreground: #fbf6e9;
+        --card: #142a70;
+        --card-foreground: #fbf6e9;
+        --popover: #1d3790;
+        --popover-foreground: #fbf6e9;
+        --primary: #ffd21f;
+        --primary-foreground: #03050d;
+        --secondary: #1d3790;
+        --secondary-foreground: #fbf6e9;
+        --muted: #11235e;
+        --muted-foreground: #b7c3ea;
+        --accent: #24409e;
+        --accent-foreground: #fbf6e9;
+        --destructive: #8a1020;
+        --destructive-foreground: #ff5a68;
+        --border: #03050d;
+        --input: #2a46a8;
+        --ring: #53d3ff;
+        --radius: 0rem;
+        --chart-1: #53d3ff;
+        --chart-2: #ff5ca8;
+        --chart-3: #8fe04a;
+        --chart-4: #ffd21f;
+        --chart-5: #ff7a1a;
+        --sidebar: #0a1438;
+        --sidebar-foreground: #eef0fa;
+        --sidebar-primary: #ffd21f;
+        --sidebar-primary-foreground: #03050d;
+        --sidebar-accent: #1d3790;
+        --sidebar-accent-foreground: #ffffff;
+        --sidebar-border: #03050d;
+        --sidebar-ring: #53d3ff;
+        --paper: #0f1f55;
+        --paper-edge: #03050d;
+        --ink: #fbf6e9;
+        --ink-soft: #b7c3ea;
+    }
+
+    html.mutant body,
+    html.mutant [data-slot='sidebar-inset'] {
+        background-image: radial-gradient(
+            circle,
+            rgb(255 255 255 / 0.05) 1px,
+            transparent 1.6px
+        );
+        background-size: 7px 7px;
+        background-attachment: fixed;
+    }
+
+    html.mutant [data-slot='card'] {
+        border-radius: 0;
+        border: 2px solid #03050d;
+        box-shadow: 4px 4px 0 #03050d;
+    }
+
+    html.mutant [data-slot='button'].bg-primary {
+        border: 2px solid #03050d;
+        box-shadow: 3px 3px 0 #03050d;
+    }
+
+    html.mutant h1,
+    html.mutant h2,
+    html.mutant [data-slot='card-title'] {
+        font-family:
+            Impact, Anton, 'Arial Black', 'DejaVu Sans Condensed', sans-serif;
+        font-style: italic;
+        font-weight: 400;
+        letter-spacing: 0.02em;
+    }
+
+    html.mutant [data-sidebar='group-label'] {
+        font-family: Impact, Anton, 'Arial Black', sans-serif;
+        font-style: italic;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-size: 0.75rem;
+        color: #ffd21f;
+    }
+
+    html.mutant ::selection {
+        background: rgb(255 210 31 / 0.45);
+    }
+
+    /* "Quarteto": 1960s retro-futurism — warm teal, cream, burnt orange. */
+    .fantastic {
+        --background: #0f2026;
+        --foreground: #f6ecd9;
+        --card: #173540;
+        --card-foreground: #f6ecd9;
+        --popover: #21454f;
+        --popover-foreground: #f6ecd9;
+        --primary: #e8692c;
+        --primary-foreground: #fff8ec;
+        --secondary: #21454f;
+        --secondary-foreground: #f6ecd9;
+        --muted: #1a3a45;
+        --muted-foreground: #b9cbc6;
+        --accent: #24505c;
+        --accent-foreground: #f6ecd9;
+        --destructive: #7a2018;
+        --destructive-foreground: #ff6a5e;
+        --border: #2b5260;
+        --input: #33606f;
+        --ring: #8cc8ec;
+        --radius: 1rem;
+        --chart-1: #8cc8ec;
+        --chart-2: #f78fb3;
+        --chart-3: #c9dc72;
+        --chart-4: #f2b441;
+        --chart-5: #e8692c;
+        --sidebar: #0c1a1f;
+        --sidebar-foreground: #f1e8d6;
+        --sidebar-primary: #e8692c;
+        --sidebar-primary-foreground: #fff8ec;
+        --sidebar-accent: #1d3e49;
+        --sidebar-accent-foreground: #f6ecd9;
+        --sidebar-border: #1f3c46;
+        --sidebar-ring: #8cc8ec;
+        --paper: #13282f;
+        --paper-edge: #2b5260;
+        --ink: #f1e8d6;
+        --ink-soft: #b9cbc6;
+    }
+
+    /* Light-blue glow from above and an orange and mustard stripe on top. */
+    html.fantastic body,
+    html.fantastic [data-slot='sidebar-inset'] {
+        background-image:
+            linear-gradient(#e8692c, #e8692c),
+            linear-gradient(#f2b441, #f2b441),
+            radial-gradient(
+                ellipse at top,
+                rgb(140 200 236 / 0.12),
+                transparent 70%
+            );
+        background-size:
+            100% 4px,
+            100% 2px,
+            100% 100%;
+        background-position:
+            0 0,
+            0 7px,
+            0 0;
+        background-repeat: no-repeat;
+        background-attachment: fixed;
+    }
+
+    /* Rounded picture-tube cards, darker towards the edges. */
+    html.fantastic [data-slot='card'] {
+        border-radius: 1.25rem;
+        border-color: rgb(140 200 236 / 0.3);
+        box-shadow: inset 0 0 48px rgb(0 0 0 / 0.28);
+    }
+
+    html.fantastic h1,
+    html.fantastic h2,
+    html.fantastic [data-slot='card-title'] {
+        font-family:
+            'URW Gothic', 'Century Gothic', Futura, Montserrat, sans-serif;
+        letter-spacing: 0.02em;
+    }
+
+    html.fantastic [data-sidebar='group-label'] {
+        font-family:
+            'URW Gothic', 'Century Gothic', Futura, Montserrat, sans-serif;
+        text-transform: uppercase;
+        letter-spacing: 0.2em;
+        font-size: 0.65rem;
+        color: #8cc8ec;
+    }
+
+    html.fantastic ::selection {
+        background: rgb(232 105 44 / 0.45);
+    }
+
+    /* "Doom": riveted gunmetal plates, emerald cloak and gold trim. */
+    .doom {
+        --background: #0b0f0d;
+        --foreground: #e8ece6;
+        --card: #1d2321;
+        --card-foreground: #e8ece6;
+        --popover: #27302d;
+        --popover-foreground: #e8ece6;
+        --primary: #3ccf7a;
+        --primary-foreground: #050706;
+        --secondary: #27302d;
+        --secondary-foreground: #e8ece6;
+        --muted: #1a201e;
+        --muted-foreground: #a3aea7;
+        --accent: #27302d;
+        --accent-foreground: #e8ece6;
+        --destructive: #7a1818;
+        --destructive-foreground: #ff5a5a;
+        --border: #3a4440;
+        --input: #45504b;
+        --ring: #e3c25a;
+        --radius: 0.25rem;
+        --chart-1: #7fb2ff;
+        --chart-2: #f07ab0;
+        --chart-3: #c9dc72;
+        --chart-4: #3ccf7a;
+        --chart-5: #e3c25a;
+        --sidebar: #0f1412;
+        --sidebar-foreground: #e3e8e2;
+        --sidebar-primary: #3ccf7a;
+        --sidebar-primary-foreground: #050706;
+        --sidebar-accent: #1f2a26;
+        --sidebar-accent-foreground: #ffffff;
+        --sidebar-border: #26302c;
+        --sidebar-ring: #e3c25a;
+        --paper: #161b19;
+        --paper-edge: #3a4440;
+        --ink: #e3e8e2;
+        --ink-soft: #a3aea7;
+    }
+
+    html.doom body,
+    html.doom [data-slot='sidebar-inset'] {
+        background-image: linear-gradient(
+            to bottom,
+            rgb(60 207 122 / 0.07),
+            transparent 40%
+        );
+        background-attachment: fixed;
+    }
+
+    /* A rivet in each corner over faint brushed-metal streaks. */
+    html.doom [data-slot='card'] {
+        border-radius: 0.25rem;
+        background-image:
+            radial-gradient(circle, #8e9a94 1.5px, transparent 2px),
+            radial-gradient(circle, #8e9a94 1.5px, transparent 2px),
+            radial-gradient(circle, #8e9a94 1.5px, transparent 2px),
+            radial-gradient(circle, #8e9a94 1.5px, transparent 2px),
+            repeating-linear-gradient(
+                to bottom,
+                rgb(255 255 255 / 0.025) 0 1px,
+                transparent 1px 4px
+            );
+        background-size:
+            8px 8px,
+            8px 8px,
+            8px 8px,
+            8px 8px,
+            100% 100%;
+        background-position:
+            5px 5px,
+            calc(100% - 5px) 5px,
+            5px calc(100% - 5px),
+            calc(100% - 5px) calc(100% - 5px),
+            0 0;
+        background-repeat: no-repeat;
+    }
+
+    html.doom h1,
+    html.doom h2,
+    html.doom [data-slot='card-title'] {
+        font-family:
+            'URW Bookman', 'Bookman Old Style', 'DejaVu Serif Condensed',
+            Georgia, serif;
+        letter-spacing: 0.01em;
+    }
+
+    html.doom [data-sidebar='group-label'] {
+        font-family: 'URW Bookman', 'Bookman Old Style', Georgia, serif;
+        text-transform: uppercase;
+        letter-spacing: 0.2em;
+        font-size: 0.65rem;
+        color: #e3c25a;
+    }
+
+    html.doom ::selection {
+        background: rgb(60 207 122 / 0.4);
+    }
+}
+
 @layer base {
     * {
         @apply border-border;

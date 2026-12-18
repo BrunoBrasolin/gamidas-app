@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => in_array($appearance ?? 'system', ['dark', 'dune'], true), 'dune' => ($appearance ?? 'system') === 'dune'])>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'system') === 'dark' || isset($appearanceTheme), $appearanceTheme ?? '' => isset($appearanceTheme)])>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -31,6 +31,22 @@
 
             html.dune {
                 background-color: oklch(0.17 0.018 55);
+            }
+
+            html.neo-tokyo {
+                background-color: #0b0608;
+            }
+
+            html.mutant {
+                background-color: #070d26;
+            }
+
+            html.fantastic {
+                background-color: #0f2026;
+            }
+
+            html.doom {
+                background-color: #0b0f0d;
             }
         </style>
 

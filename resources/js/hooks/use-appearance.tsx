@@ -1,8 +1,26 @@
 import { useSyncExternalStore } from 'react';
 
 export type ResolvedAppearance = 'light' | 'dark';
-/** `dune` is a dark theme with its own desert palette (see app.css). */
-export type Appearance = ResolvedAppearance | 'system' | 'dune';
+
+/**
+ * Themed looks. Each is a dark theme with its own palette (see app.css):
+ * the html gets both `dark` and the theme's class. Keep in step with
+ * `HandleAppearance::THEMES`.
+ */
+export const THEMES = [
+    'dune',
+    'neo-tokyo',
+    'mutant',
+    'fantastic',
+    'doom',
+] as const;
+export type Theme = (typeof THEMES)[number];
+export type Appearance = ResolvedAppearance | 'system' | Theme;
+
+const APPEARANCES: readonly string[] = ['light', 'dark', 'system', ...THEMES];
+
+const isTheme = (appearance: Appearance): appearance is Theme =>
+    (THEMES as readonly string[]).includes(appearance);
 
 export type UseAppearanceReturn = {
     readonly appearance: Appearance;
@@ -35,13 +53,17 @@ const getStoredAppearance = (): Appearance => {
         return 'system';
     }
 
-    return (localStorage.getItem('appearance') as Appearance) || 'system';
+    const stored = localStorage.getItem('appearance');
+
+    return stored && APPEARANCES.includes(stored)
+        ? (stored as Appearance)
+        : 'system';
 };
 
 const isDarkMode = (appearance: Appearance): boolean => {
     return (
         appearance === 'dark' ||
-        appearance === 'dune' ||
+        isTheme(appearance) ||
         (appearance === 'system' && prefersDark())
     );
 };
@@ -54,7 +76,9 @@ const applyTheme = (appearance: Appearance): void => {
     const isDark = isDarkMode(appearance);
 
     document.documentElement.classList.toggle('dark', isDark);
-    document.documentElement.classList.toggle('dune', appearance === 'dune');
+    THEMES.forEach((theme) =>
+        document.documentElement.classList.toggle(theme, appearance === theme),
+    );
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
 };
 

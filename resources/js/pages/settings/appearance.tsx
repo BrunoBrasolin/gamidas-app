@@ -14,7 +14,7 @@ export default function Appearance() {
                 <Heading
                     variant="small"
                     title="Aparência"
-                    description="Escolha o tema claro, escuro, o do sistema ou o de Duna"
+                    description="Escolha o tema claro, escuro, o do sistema ou um dos temas especiais"
                 />
                 <AppearanceTabs />
             </div>

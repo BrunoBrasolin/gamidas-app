@@ -5,12 +5,8 @@ import {
     ChevronRight,
     ListTree,
     Minus,
-    Moon,
     Pencil,
     Plus,
-    Sun,
-    SunMoon,
-    Sunset,
     Type,
 } from 'lucide-react';
 import type { CSSProperties } from 'react';
@@ -39,6 +35,10 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useAppearance } from '@/hooks/use-appearance';
 import type { Appearance } from '@/hooks/use-appearance';
+import {
+    BASIC_APPEARANCES,
+    THEMED_APPEARANCES,
+} from '@/lib/appearance-options';
 import { jsonRequest } from '@/lib/http';
 import {
     categoryPath,
@@ -369,34 +369,38 @@ function ReadingSettings({
                         value && updateAppearance(value as Appearance)
                     }
                 >
-                    <ToggleGroupItem
-                        value="light"
-                        className="h-11 flex-1"
-                        aria-label="Claro"
-                    >
-                        <Sun />
-                    </ToggleGroupItem>
-                    <ToggleGroupItem
-                        value="dark"
-                        className="h-11 flex-1"
-                        aria-label="Escuro"
-                    >
-                        <Moon />
-                    </ToggleGroupItem>
-                    <ToggleGroupItem
-                        value="system"
-                        className="h-11 flex-1"
-                        aria-label="Como o sistema"
-                    >
-                        <SunMoon />
-                    </ToggleGroupItem>
-                    <ToggleGroupItem
-                        value="dune"
-                        className="h-11 flex-1"
-                        aria-label="Duna"
-                    >
-                        <Sunset />
-                    </ToggleGroupItem>
+                    {BASIC_APPEARANCES.map(({ value, icon: Icon, label }) => (
+                        <ToggleGroupItem
+                            key={value}
+                            value={value}
+                            className="h-11 flex-1"
+                            aria-label={label}
+                            title={label}
+                        >
+                            <Icon />
+                        </ToggleGroupItem>
+                    ))}
+                </ToggleGroup>
+                <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    className="mt-2 w-full"
+                    value={appearance}
+                    onValueChange={(value) =>
+                        value && updateAppearance(value as Appearance)
+                    }
+                >
+                    {THEMED_APPEARANCES.map(({ value, icon: Icon, label }) => (
+                        <ToggleGroupItem
+                            key={value}
+                            value={value}
+                            className="h-11 flex-1"
+                            aria-label={label}
+                            title={label}
+                        >
+                            <Icon />
+                        </ToggleGroupItem>
+                    ))}
                 </ToggleGroup>
             </DropdownMenuContent>
         </DropdownMenu>

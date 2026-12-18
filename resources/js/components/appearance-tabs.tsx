@@ -1,8 +1,6 @@
-import type { LucideIcon } from 'lucide-react';
-import { Monitor, Moon, Sun, Sunset } from 'lucide-react';
 import type { HTMLAttributes } from 'react';
-import type { Appearance } from '@/hooks/use-appearance';
 import { useAppearance } from '@/hooks/use-appearance';
+import { APPEARANCE_OPTIONS } from '@/lib/appearance-options';
 import { cn } from '@/lib/utils';
 
 export default function AppearanceToggleTab({
@@ -10,13 +8,6 @@ export default function AppearanceToggleTab({
     ...props
 }: HTMLAttributes<HTMLDivElement>) {
     const { appearance, updateAppearance } = useAppearance();
-
-    const tabs: { value: Appearance; icon: LucideIcon; label: string }[] = [
-        { value: 'light', icon: Sun, label: 'Claro' },
-        { value: 'dark', icon: Moon, label: 'Escuro' },
-        { value: 'system', icon: Monitor, label: 'Sistema' },
-        { value: 'dune', icon: Sunset, label: 'Duna' },
-    ];
 
     return (
         <div
@@ -26,7 +17,7 @@ export default function AppearanceToggleTab({
             )}
             {...props}
         >
-            {tabs.map(({ value, icon: Icon, label }) => (
+            {APPEARANCE_OPTIONS.map(({ value, icon: Icon, label }) => (
                 <button
                     key={value}
                     onClick={() => updateAppearance(value)}

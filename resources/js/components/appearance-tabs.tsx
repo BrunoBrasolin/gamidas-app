@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Monitor, Moon, Sun, Sunset } from 'lucide-react';
 import type { HTMLAttributes } from 'react';
 import type { Appearance } from '@/hooks/use-appearance';
 import { useAppearance } from '@/hooks/use-appearance';
@@ -15,12 +15,13 @@ export default function AppearanceToggleTab({
         { value: 'light', icon: Sun, label: 'Claro' },
         { value: 'dark', icon: Moon, label: 'Escuro' },
         { value: 'system', icon: Monitor, label: 'Sistema' },
+        { value: 'dune', icon: Sunset, label: 'Duna' },
     ];
 
     return (
         <div
             className={cn(
-                'inline-flex gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800',
+                'inline-flex flex-wrap gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800',
                 className,
             )}
             {...props}

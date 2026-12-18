@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 export type ResolvedAppearance = 'light' | 'dark';
-export type Appearance = ResolvedAppearance | 'system';
+/** `dune` is a dark theme with its own desert palette (see app.css). */
+export type Appearance = ResolvedAppearance | 'system' | 'dune';
 
 export type UseAppearanceReturn = {
     readonly appearance: Appearance;
@@ -38,7 +39,11 @@ const getStoredAppearance = (): Appearance => {
 };
 
 const isDarkMode = (appearance: Appearance): boolean => {
-    return appearance === 'dark' || (appearance === 'system' && prefersDark());
+    return (
+        appearance === 'dark' ||
+        appearance === 'dune' ||
+        (appearance === 'system' && prefersDark())
+    );
 };
 
 const applyTheme = (appearance: Appearance): void => {
@@ -49,6 +54,7 @@ const applyTheme = (appearance: Appearance): void => {
     const isDark = isDarkMode(appearance);
 
     document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.classList.toggle('dune', appearance === 'dune');
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
 };
 

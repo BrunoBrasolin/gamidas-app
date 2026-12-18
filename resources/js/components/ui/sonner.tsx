@@ -11,7 +11,7 @@ function Toaster({ ...props }: ToasterProps) {
 
     return (
         <Sonner
-            theme={appearance}
+            theme={appearance === 'dune' ? 'dark' : appearance}
             className="toaster group"
             position="bottom-right"
             style={

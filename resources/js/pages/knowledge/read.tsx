@@ -10,6 +10,7 @@ import {
     Plus,
     Sun,
     SunMoon,
+    Sunset,
     Type,
 } from 'lucide-react';
 import type { CSSProperties } from 'react';
@@ -388,6 +389,13 @@ function ReadingSettings({
                         aria-label="Como o sistema"
                     >
                         <SunMoon />
+                    </ToggleGroupItem>
+                    <ToggleGroupItem
+                        value="dune"
+                        className="h-11 flex-1"
+                        aria-label="Duna"
+                    >
+                        <Sunset />
                     </ToggleGroupItem>
                 </ToggleGroup>
             </DropdownMenuContent>

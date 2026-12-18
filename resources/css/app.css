@@ -159,6 +159,89 @@
     }
 }
 
+/*
+ * "Duna": a dark theme inspired by desert dusk — sand text on deep umber,
+ * spice-orange actions and a Fremen-blue focus ring. It sits on top of
+ * `.dark` (both classes are set), so every `dark:` utility still applies.
+ */
+@media screen {
+    .dune {
+        --background: oklch(0.19 0.032 52);
+        --foreground: oklch(0.93 0.035 80);
+        --card: oklch(0.23 0.038 54);
+        --card-foreground: oklch(0.93 0.035 80);
+        --popover: oklch(0.23 0.038 54);
+        --popover-foreground: oklch(0.93 0.035 80);
+        --primary: oklch(0.72 0.16 55);
+        --primary-foreground: oklch(0.18 0.03 50);
+        --secondary: oklch(0.3 0.045 58);
+        --secondary-foreground: oklch(0.93 0.035 80);
+        --muted: oklch(0.28 0.04 58);
+        --muted-foreground: oklch(0.74 0.05 75);
+        --accent: oklch(0.33 0.055 56);
+        --accent-foreground: oklch(0.95 0.035 80);
+        --destructive: oklch(0.45 0.16 28);
+        --destructive-foreground: oklch(0.7 0.19 30);
+        --border: oklch(0.34 0.05 58);
+        --input: oklch(0.36 0.05 58);
+        --ring: oklch(0.68 0.13 235);
+        --chart-1: oklch(0.72 0.16 55);
+        --chart-2: oklch(0.68 0.13 235);
+        --chart-3: oklch(0.83 0.11 85);
+        --chart-4: oklch(0.58 0.15 35);
+        --chart-5: oklch(0.62 0.07 145);
+        --sidebar: oklch(0.14 0.03 45);
+        --sidebar-foreground: oklch(0.9 0.035 80);
+        --sidebar-primary: oklch(0.72 0.16 55);
+        --sidebar-primary-foreground: oklch(0.18 0.03 50);
+        --sidebar-accent: oklch(0.27 0.05 52);
+        --sidebar-accent-foreground: oklch(0.95 0.035 80);
+        --sidebar-border: oklch(0.28 0.045 52);
+        --sidebar-ring: oklch(0.68 0.13 235);
+        --paper: oklch(0.21 0.022 60);
+        --paper-edge: oklch(0.31 0.03 62);
+        --ink: oklch(0.91 0.035 82);
+        --ink-soft: oklch(0.74 0.04 75);
+    }
+
+    /*
+     * A low sun on the horizon and the ridges of dunes behind the content.
+     * Painted on the body and on the inset panel that covers it.
+     */
+    html.dune body,
+    html.dune [data-slot='sidebar-inset'] {
+        background-image:
+            radial-gradient(
+                ellipse 55% 40% at 88% 100%,
+                oklch(0.68 0.18 50 / 0.28),
+                transparent 70%
+            ),
+            radial-gradient(
+                ellipse 90% 28% at 15% 104%,
+                oklch(0.5 0.11 58 / 0.4),
+                transparent 72%
+            ),
+            radial-gradient(
+                ellipse 70% 20% at 60% 108%,
+                oklch(0.42 0.09 52 / 0.45),
+                transparent 75%
+            );
+        background-attachment: fixed;
+    }
+
+    /* Sidebar section labels in wide, spaced capitals. */
+    html.dune [data-sidebar='group-label'] {
+        text-transform: uppercase;
+        letter-spacing: 0.2em;
+        font-size: 0.65rem;
+        color: oklch(0.72 0.16 55 / 0.85);
+    }
+
+    html.dune ::selection {
+        background: oklch(0.72 0.16 55 / 0.4);
+    }
+}
+
 @layer base {
     * {
         @apply border-border;

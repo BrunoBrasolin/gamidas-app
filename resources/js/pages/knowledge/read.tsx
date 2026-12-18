@@ -373,7 +373,7 @@ function ReadingSettings({
                         <ToggleGroupItem
                             key={value}
                             value={value}
-                            className="h-11 flex-1"
+                            className="h-11 flex-1 data-[state=on]:bg-foreground/15 data-[state=on]:text-foreground"
                             aria-label={label}
                             title={label}
                         >
@@ -394,7 +394,7 @@ function ReadingSettings({
                         <ToggleGroupItem
                             key={value}
                             value={value}
-                            className="h-11 flex-1"
+                            className="h-11 flex-1 data-[state=on]:bg-foreground/15 data-[state=on]:text-foreground"
                             aria-label={label}
                             title={label}
                         >

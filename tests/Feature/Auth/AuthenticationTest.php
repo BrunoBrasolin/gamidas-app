@@ -76,17 +76,30 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_users_are_rate_limited()
+    public function test_users_are_rate_limited_by_account()
     {
         $user = User::factory()->create();
 
-        RateLimiter::increment(md5('login'.implode('|', [$user->email, '127.0.0.1'])), amount: 5);
+        // By the account, not by the text typed: the database may treat
+        // several spellings as the same e-mail.
+        RateLimiter::increment(md5("loginuser:{$user->id}|127.0.0.1"), amount: 5);
 
-        $response = $this->post(route('login.store'), [
+        $this->post(route('login.store'), [
             'email' => $user->email,
-            'password' => 'wrong-password',
-        ]);
+            'password' => 'password',
+        ])->assertTooManyRequests();
 
-        $response->assertTooManyRequests();
+        $this->assertGuest();
+    }
+
+    public function test_unknown_emails_are_rate_limited()
+    {
+        foreach (range(1, 5) as $attempt) {
+            $this->post(route('login.store'), ['email' => 'ninguem@example.com', 'password' => 'wrong-password'])
+                ->assertSessionHasErrors('email');
+        }
+
+        $this->post(route('login.store'), ['email' => 'ninguem@example.com', 'password' => 'wrong-password'])
+            ->assertTooManyRequests();
     }
 }

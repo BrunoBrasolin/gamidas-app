@@ -7,26 +7,31 @@ use App\Http\Controllers\Controller;
 use App\Models\Show;
 use App\Models\TierListShare;
 use App\Models\User;
+use App\Models\UserMovie;
+use App\Services\MovieListService;
 use App\Services\ShowTierService;
 use App\Services\Steam\SteamListsService;
+use App\Services\Tmdb\TmdbClient;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
  * The public, read-only page of a shared tier list, opened by anyone with
  * the link. It shows only the owner's first name and what identifies each
- * item: a game's name, or a show's band, tour, venue and date. Playtime,
- * setlists, photo albums and everything else stay private.
+ * item: a game's name, a show's band, tour, venue and date, or a movie's
+ * title, year and poster. Playtime, setlists, photo albums, watched movies
+ * not ranked and everything else stay private.
  */
 class PublicTierListController extends Controller
 {
-    public function __invoke(string $token, SteamListsService $games, ShowTierService $shows): Response
+    public function __invoke(string $token, SteamListsService $games, ShowTierService $shows, MovieListService $movies): Response
     {
         $share = TierListShare::query()->with('user')->where('token', $token)->firstOrFail();
         $owner = $share->user->firstName();
         $tiers = match ($share->kind) {
             TierListKind::Games => $this->games($share->user, $games),
             TierListKind::Shows => $this->shows($share->user, $shows),
+            TierListKind::Movies => $this->movies($share->user, $movies),
         };
         $count = array_sum(array_map('count', $tiers));
         $title = "Tier list de {$share->kind->subject()} de {$owner}";
@@ -42,7 +47,7 @@ class PublicTierListController extends Controller
                 ? '1 item classificado de S a F.'
                 : "{$count} {$share->kind->subject()} classificados de S a F.",
             'url' => $share->url(),
-            'image' => $share->kind === TierListKind::Games ? $this->cover($tiers) : null,
+            'image' => $this->cover($share->kind, $tiers),
         ]]);
     }
 
@@ -74,18 +79,36 @@ class PublicTierListController extends Controller
     }
 
     /**
-     * The store header of the best placed game.
+     * @return array<string, list<array{tmdb_id: int, title: string, year: int|null, poster_path: string|null}>>
+     */
+    private function movies(User $user, MovieListService $lists): array
+    {
+        return array_map(
+            fn (array $movies) => array_map(fn (UserMovie $movie) => [
+                'tmdb_id' => $movie->tmdb_id,
+                'title' => $movie->title,
+                'year' => $movie->year,
+                'poster_path' => $movie->poster_path,
+            ], $movies),
+            $lists->tiers($user),
+        );
+    }
+
+    /**
+     * The image of the best placed item: a game's store header or a movie's
+     * poster. Shows have none.
      *
      * @param  array<string, list<array<string, mixed>>>  $tiers
      */
-    private function cover(array $tiers): ?string
+    private function cover(TierListKind $kind, array $tiers): ?string
     {
-        foreach ($tiers as $games) {
-            if ($games !== []) {
-                return "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/{$games[0]['app_id']}/header.jpg";
-            }
-        }
+        $best = array_merge(...array_values($tiers))[0] ?? null;
 
-        return null;
+        return match (true) {
+            $best === null => null,
+            $kind === TierListKind::Games => "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/{$best['app_id']}/header.jpg",
+            $kind === TierListKind::Movies => TmdbClient::image($best['poster_path'], 'w500'),
+            default => null,
+        };
     }
 }

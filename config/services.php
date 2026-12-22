@@ -28,9 +28,10 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
-    // Posters, cast and synopses of what the household watches. Use the
-    // "API Read Access Token" of a themoviedb.org account; without it the
-    // watch history shows only what Jellyfin sends.
+    // Posters, cast and synopses of what the household watches, and the search
+    // of the movies page. Use the "API Read Access Token" of a themoviedb.org
+    // account; without it the watch history shows only what Jellyfin sends
+    // and new movies can't be marked as watched.
     'tmdb' => [
         'token' => env('TMDB_TOKEN'),
         'language' => env('TMDB_LANGUAGE', 'pt-BR'),

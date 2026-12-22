@@ -13,3 +13,4 @@ export type * from './attention';
 export type * from './bank';
 export type * from './games';
 export type * from './tiers';
+export type * from './movies';

@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * Tiers of a tier list (games or shows), best first.
+ * Tiers of a tier list (games, shows or movies), best first.
  */
 enum Tier: string
 {

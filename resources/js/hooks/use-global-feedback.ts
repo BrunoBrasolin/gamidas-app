@@ -14,6 +14,7 @@ const GLOBAL_ERROR_KEYS = [
     'salaries',
     'category',
     'from',
+    'movie',
 ];
 
 const HTTP_MESSAGES: Record<number, string> = {

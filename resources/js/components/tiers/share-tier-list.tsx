@@ -24,7 +24,7 @@ export function ShareTierList({
     url,
     visible,
 }: {
-    kind: 'games' | 'shows';
+    kind: 'games' | 'shows' | 'movies';
     /** The public address, or null while the list is private. */
     url: string | null;
     /** What other people see on the page. */

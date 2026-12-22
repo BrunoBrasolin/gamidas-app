@@ -9,6 +9,7 @@ enum TierListKind: string
 {
     case Games = 'games';
     case Shows = 'shows';
+    case Movies = 'movies';
 
     /** What the list ranks, for the title of its public page. */
     public function subject(): string
@@ -16,6 +17,7 @@ enum TierListKind: string
         return match ($this) {
             self::Games => 'jogos',
             self::Shows => 'shows',
+            self::Movies => 'filmes',
         };
     }
 }

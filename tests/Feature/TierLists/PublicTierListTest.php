@@ -8,6 +8,7 @@ use App\Models\Show;
 use App\Models\ShowTierEntry;
 use App\Models\SteamTierEntry;
 use App\Models\TierListShare;
+use App\Models\UserMovie;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CreatesHousehold;
@@ -81,6 +82,24 @@ class PublicTierListTest extends TestCase
                 ->where('tiers.A', [['band' => 'Iron Maiden', 'tour' => 'The Future Past', 'venue' => 'Allianz Parque', 'date' => '2024-12-06']]));
     }
 
+    public function test_anyone_with_the_link_sees_the_ranked_movies_only(): void
+    {
+        $movie = ['user_id' => $this->bruno->id, 'original_title' => 'Título secreto', 'year' => 2014, 'poster_path' => '/poster.jpg'];
+        UserMovie::query()->create([...$movie, 'tmdb_id' => 157336, 'title' => 'Interestelar', 'tier' => Tier::A]);
+        UserMovie::query()->create([...$movie, 'tmdb_id' => 10, 'title' => 'Sem tier']);
+        $share = $this->share(TierListKind::Movies);
+
+        $this->get(route('tier-lists.public', $share->token))
+            ->assertOk()
+            ->assertSee('<meta property="og:title" content="Tier list de filmes de Bruno">', false)
+            ->assertSee('<meta property="og:image" content="https://image.tmdb.org/t/p/w500/poster.jpg">', false)
+            ->assertDontSee('Sem tier')
+            ->assertDontSee('secreto')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kind', 'movies')
+                ->where('tiers.A', [['tmdb_id' => 157336, 'title' => 'Interestelar', 'year' => 2014, 'poster_path' => '/poster.jpg']]));
+    }
+
     public function test_each_list_is_shared_on_its_own_and_the_link_stays_until_removed(): void
     {
         $share = $this->share(TierListKind::Shows);
@@ -105,7 +124,7 @@ class PublicTierListTest extends TestCase
     {
         $this->get(route('tier-lists.public', 'nao-existe'))->assertNotFound();
         $this->post('/tier-lists/shows/share')->assertRedirect(route('login'));
-        $this->actingAs($this->bruno)->post('/tier-lists/movies/share')->assertNotFound();
+        $this->actingAs($this->bruno)->post('/tier-lists/books/share')->assertNotFound();
         $this->assertDatabaseCount('tier_list_shares', 0);
     }
 }

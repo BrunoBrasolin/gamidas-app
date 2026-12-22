@@ -25,6 +25,7 @@ use App\Http\Controllers\Knowledge\KnowledgeBaseController;
 use App\Http\Controllers\Knowledge\KnowledgeCategoryController;
 use App\Http\Controllers\Knowledge\KnowledgePageController;
 use App\Http\Controllers\Knowledge\KnowledgeSubjectController;
+use App\Http\Controllers\Movies\MovieController;
 use App\Http\Controllers\Roulette\RoulettePlaceController;
 use App\Http\Controllers\Shows\ShowChecklistController;
 use App\Http\Controllers\Shows\ShowController;
@@ -66,7 +67,7 @@ Route::prefix('jogo')->name('game.')
         });
     });
 
-// The public page of a tier list (games or shows) whose owner created a link
+// The public page of a tier list (games, shows or movies) whose owner created a link
 // for it. Read only and without session, like the public game pages.
 Route::get('tier-list/{token}', PublicTierListController::class)
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
@@ -226,6 +227,25 @@ Route::middleware(['auth', 'verified', 'household'])->group(function () {
             Route::delete('jellyfin', [JellyfinConnectionController::class, 'destroy'])->name('jellyfin.destroy');
             Route::delete('progress/{progress}', [WatchProgressController::class, 'destroy'])->whereNumber('progress')->name('progress.destroy');
             Route::delete('{item}', [WatchedItemController::class, 'destroy'])->whereNumber('item')->name('destroy');
+        });
+    });
+
+    // The movies each user watched, anywhere, found on TMDB, and their tier
+    // list of them. Everything belongs to the signed-in user; movies are
+    // named by their TMDB id.
+    Route::prefix('movies')->name('movies.')->group(function () {
+        Route::get('/', [MovieController::class, 'index'])->name('index');
+        Route::get('tiers', [MovieController::class, 'tiers'])->name('tiers');
+
+        Route::middleware('throttle:movie-search')->group(function () {
+            Route::get('search', [MovieController::class, 'search'])->name('search');
+            Route::get('jellyfin', [MovieController::class, 'jellyfin'])->name('jellyfin');
+        });
+
+        Route::middleware('throttle:tier-writes')->group(function () {
+            Route::put('tiers', [MovieController::class, 'updateTiers'])->name('tiers.update');
+            Route::put('{tmdbId}', [MovieController::class, 'update'])->where('tmdbId', '[1-9][0-9]{0,8}')->name('update');
+            Route::delete('{tmdbId}', [MovieController::class, 'destroy'])->where('tmdbId', '[1-9][0-9]{0,8}')->name('destroy');
         });
     });
 

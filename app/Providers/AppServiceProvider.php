@@ -43,8 +43,11 @@ class AppServiceProvider extends ServiceProvider
         // Arranging the tier list and the "para zerar" list saves on every move.
         RateLimiter::for('games-writes', fn (Request $request) => Limit::perMinute(240)->by($request->user()?->id ?: $request->ip()));
 
-        // The shows tier list saves on every move too.
+        // The shows and movies tier lists save on every move too.
         RateLimiter::for('tier-writes', fn (Request $request) => Limit::perMinute(240)->by($request->user()?->id ?: $request->ip()));
+
+        // The movie search asks TMDB while the user types.
+        RateLimiter::for('movie-search', fn (Request $request) => Limit::perMinute(120)->by($request->user()?->id ?: $request->ip()));
 
         // Public pages of shared tier lists.
         RateLimiter::for('public-reads', fn (Request $request) => Limit::perMinute(120)->by($request->ip()));

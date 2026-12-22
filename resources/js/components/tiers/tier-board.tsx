@@ -10,7 +10,7 @@ import type { Tier } from '@/types';
 /** The ids in each tier, in order. */
 export type TierOrder = Record<Tier, number[]>;
 
-/** Something that can be ranked: a game or a show. */
+/** Something that can be ranked: a game, a show or a movie. */
 export type TierItem = {
     name: string;
     /** The tooltip, when it says more than the name. */

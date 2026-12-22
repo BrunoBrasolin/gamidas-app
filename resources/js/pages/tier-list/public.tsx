@@ -1,16 +1,20 @@
 import { Head } from '@inertiajs/react';
 import { GameImage } from '@/components/games/game-image';
+import { MoviePoster } from '@/components/movies/movie-poster';
+import { TmdbCredit } from '@/components/movies/tmdb-credit';
 import { ShowArt, showDescription } from '@/components/tiers/show-art';
 import { coverUrl, headerUrl } from '@/lib/games';
+import { movieName, tmdbUrl } from '@/lib/movies';
 import { TIERS } from '@/lib/tiers';
 import { cn } from '@/lib/utils';
-import type { Tier, TierShow } from '@/types';
+import type { PublicMovie, Tier, TierShow } from '@/types';
 
 type PublicGame = { app_id: number; name: string };
 
 type Props = { title: string } & (
     | { kind: 'games'; tiers: Record<Tier, PublicGame[]> }
     | { kind: 'shows'; tiers: Record<Tier, TierShow[]> }
+    | { kind: 'movies'; tiers: Record<Tier, PublicMovie[]> }
 );
 
 function Game({ game }: { game: PublicGame }) {
@@ -42,6 +46,23 @@ function Concert({ show }: { show: TierShow }) {
     );
 }
 
+function Movie({ movie }: { movie: PublicMovie }) {
+    return (
+        <li className="w-20 sm:w-24">
+            <a
+                href={tmdbUrl(movie.tmdb_id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={movieName(movie)}
+                aria-label={`${movieName(movie)} no TMDB`}
+                className="block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+                <MoviePoster movie={movie} className="w-full" />
+            </a>
+        </li>
+    );
+}
+
 /**
  * A shared tier list, opened by anyone with the link: read only and outside
  * the app's layout.
@@ -50,13 +71,20 @@ export default function PublicTierList(props: Props) {
     const empty = TIERS.every(({ tier }) => props.tiers[tier].length === 0);
 
     function items(tier: Tier) {
-        return props.kind === 'games'
-            ? props.tiers[tier].map((game) => (
-                  <Game key={game.app_id} game={game} />
-              ))
-            : props.tiers[tier].map((show, index) => (
-                  <Concert key={index} show={show} />
-              ));
+        switch (props.kind) {
+            case 'games':
+                return props.tiers[tier].map((game) => (
+                    <Game key={game.app_id} game={game} />
+                ));
+            case 'shows':
+                return props.tiers[tier].map((show, index) => (
+                    <Concert key={index} show={show} />
+                ));
+            case 'movies':
+                return props.tiers[tier].map((movie) => (
+                    <Movie key={movie.tmdb_id} movie={movie} />
+                ));
+        }
     }
 
     return (
@@ -94,6 +122,8 @@ export default function PublicTierList(props: Props) {
                         ))}
                     </div>
                 )}
+
+                {props.kind === 'movies' && <TmdbCredit />}
             </main>
         </>
     );

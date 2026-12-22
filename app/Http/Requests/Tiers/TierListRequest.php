@@ -7,7 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * A whole tier list: the ids of each tier, in order (Steam app ids for
- * games, show ids for shows).
+ * games, show ids for shows, TMDB ids for movies).
  */
 class TierListRequest extends FormRequest
 {

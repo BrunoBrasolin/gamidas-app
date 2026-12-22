@@ -51,17 +51,27 @@ class MediaDetails
      */
     private function movie(WatchedItem|WatchProgress $entry): ?array
     {
-        $ids = $entry->provider_ids ?? [];
-        $key = 'tmdb:find-movie:'.sha1(json_encode([$ids, $entry->title, $entry->year]) ?: '');
-        $id = Cache::remember($key, now()->addMonth(), fn () => $this->findMovie($ids, $entry->title, $entry->year));
+        $id = $this->movieId($entry);
 
-        if (! is_int($id) || $id === self::NOT_FOUND) {
+        if ($id === null) {
             return null;
         }
 
         $movie = $this->cached("movie/{$id}", ['append_to_response' => 'credits']);
 
         return $movie === null ? null : $this->presentMovie($id, $movie);
+    }
+
+    /**
+     * The TMDB id of a movie Jellyfin sent, or null when it is not found.
+     */
+    public function movieId(WatchedItem|WatchProgress $entry): ?int
+    {
+        $ids = $entry->provider_ids ?? [];
+        $key = 'tmdb:find-movie:'.sha1(json_encode([$ids, $entry->title, $entry->year]) ?: '');
+        $id = Cache::remember($key, now()->addMonth(), fn () => $this->findMovie($ids, $entry->title, $entry->year));
+
+        return is_int($id) && $id !== self::NOT_FOUND ? $id : null;
     }
 
     /**
@@ -303,14 +313,16 @@ class MediaDetails
         return $votes && (is_float($average) || is_int($average)) ? round((float) $average, 1) : null;
     }
 
-    private static function str(mixed $data, string $key): ?string
+    /** A filled text of a TMDB object. */
+    public static function str(mixed $data, string $key): ?string
     {
         $value = is_array($data) ? ($data[$key] ?? null) : null;
 
         return is_string($value) && trim($value) !== '' ? trim($value) : null;
     }
 
-    private static function int(mixed $data, string $key): ?int
+    /** An integer of a TMDB object. */
+    public static function int(mixed $data, string $key): ?int
     {
         $value = is_array($data) ? ($data[$key] ?? null) : null;
 

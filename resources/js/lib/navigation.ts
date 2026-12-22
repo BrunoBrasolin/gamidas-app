@@ -4,6 +4,7 @@ import {
     CalendarDays,
     Clapperboard,
     Dices,
+    Film,
     FolderOpen,
     Gamepad2,
     GraduationCap,
@@ -29,6 +30,7 @@ import expenses from '@/routes/expenses';
 import investments from '@/routes/investments';
 import games from '@/routes/games';
 import knowledge from '@/routes/knowledge';
+import movies from '@/routes/movies';
 import personal from '@/routes/personal';
 import reports from '@/routes/reports';
 import roulette from '@/routes/roulette';
@@ -183,7 +185,7 @@ export const navGroups: NavGroup[] = [
     },
     {
         // Shows, watch history and the roulette are shared by the household;
-        // each user's Steam library is private to them.
+        // each user's movies and Steam library are private to them.
         label: 'Lazer',
         items: [
             {
@@ -197,6 +199,12 @@ export const navGroups: NavGroup[] = [
                 href: watched.index(),
                 icon: Clapperboard,
                 activePrefix: '/watched',
+            },
+            {
+                title: 'Filmes',
+                href: movies.index(),
+                icon: Film,
+                activePrefix: '/movies',
             },
             {
                 title: 'Jogos',

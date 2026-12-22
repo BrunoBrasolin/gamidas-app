@@ -15,10 +15,7 @@ import type { BankCandidate, BankTransaction } from '@/types';
  * Lowercase without accents, to search titles as typed.
  */
 function normalize(text: string): string {
-    return text
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .toLowerCase();
+    return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
 /**

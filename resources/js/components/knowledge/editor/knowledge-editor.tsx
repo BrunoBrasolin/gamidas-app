@@ -71,8 +71,8 @@ export function KnowledgeEditor({
     onChange: () => void;
     onReady: (editor: Editor) => void;
 }) {
-    const [attachments, setAttachments] = useState<KnowledgeAttachmentMap>(
-        () => (Array.isArray(initialAttachments) ? {} : initialAttachments),
+    const [attachments, setAttachments] = useState<KnowledgeAttachmentMap>(() =>
+        Array.isArray(initialAttachments) ? {} : initialAttachments,
     );
     const [uploads] = useState(() => new UploadStore());
     const editorRef = useRef<Editor | null>(null);

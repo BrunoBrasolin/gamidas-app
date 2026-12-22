@@ -5,6 +5,7 @@ import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/security';
 import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys';
@@ -32,7 +33,7 @@ export default function Security(props: Props) {
                 <Heading
                     variant="small"
                     title="Alterar senha"
-                    description="Use uma senha longa e aleatória para manter sua conta segura"
+                    description="Use uma senha longa e aleatória. Ao salvar, seus outros dispositivos são desconectados"
                 />
 
                 <Form
@@ -110,6 +111,29 @@ export default function Security(props: Props) {
                                     message={errors.password_confirmation}
                                 />
                             </div>
+
+                            {props.canManagePasskeys &&
+                                (props.passkeys ?? []).length > 0 && (
+                                    <div className="flex items-start gap-3">
+                                        <Checkbox
+                                            id="keep_passkeys"
+                                            name="keep_passkeys"
+                                            value="1"
+                                            className="mt-0.5"
+                                        />
+                                        <div className="grid gap-1">
+                                            <Label htmlFor="keep_passkeys">
+                                                Manter minhas passkeys
+                                            </Label>
+                                            <p className="text-sm text-muted-foreground">
+                                                Sem marcar, todas são removidas.
+                                                Marque só se você reconhece
+                                                todas as passkeys da lista
+                                                abaixo.
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
 
                             <div className="flex items-center gap-4">
                                 <Button

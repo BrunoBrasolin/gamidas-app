@@ -149,7 +149,10 @@ export function CatalogDialog({
         (member) => member.user_id !== auth.user.id,
     );
     // The house settlement is between the two members of the household.
-    const partner = others.length === 1 ? others[0] : null;
+    const partner =
+        others.length === 1 && ['pix', 'transfer'].includes(transaction.channel)
+            ? others[0]
+            : null;
     const base = outgoing ? OUT_ACTIONS : IN_ACTIONS;
     const actions = [
         ...base.slice(0, outgoing ? 2 : 1),

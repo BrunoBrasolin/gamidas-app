@@ -27,6 +27,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trimStrings(except: ['content', $knowledgeAutosave]);
         $middleware->convertEmptyStringsToNull(except: [$knowledgeAutosave]);
 
+        // A password change ends every session and "remember me" cookie made
+        // with the old password.
+        $middleware->authenticateSessions();
+
         $middleware->alias([
             'household' => EnsureUserBelongsToHousehold::class,
         ]);

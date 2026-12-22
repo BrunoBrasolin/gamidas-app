@@ -4,6 +4,7 @@ namespace Tests\Feature\Settings;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
@@ -96,6 +97,96 @@ class SecurityTest extends TestCase
             ->assertRedirect(route('security.edit'));
 
         $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
+    }
+
+    public function test_updating_the_password_removes_passkeys_unless_they_are_kept(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $this->createPasskey($user, 'mine');
+        $this->createPasskey($other, 'theirs');
+
+        $this->actingAs($user)
+            ->put(route('user-password.update'), [
+                'current_password' => 'password',
+                'password' => 'new-password',
+                'password_confirmation' => 'new-password',
+                'keep_passkeys' => '1',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(1, $user->passkeys()->count());
+
+        $this->actingAs($user)
+            ->put(route('user-password.update'), [
+                'current_password' => 'new-password',
+                'password' => 'newer-password',
+                'password_confirmation' => 'newer-password',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(0, $user->passkeys()->count());
+        $this->assertSame(1, $other->passkeys()->count());
+    }
+
+    public function test_updating_the_password_ends_the_stored_sessions_of_the_user_only(): void
+    {
+        config(['session.driver' => 'database']);
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $this->storeSession($user, 'stolen');
+        $this->storeSession($other, 'unrelated');
+
+        $this->actingAs($user)
+            ->put(route('user-password.update'), [
+                'current_password' => 'password',
+                'password' => 'new-password',
+                'password_confirmation' => 'new-password',
+            ])
+            ->assertSessionHasNoErrors();
+
+        // The device that changed the password stays signed in.
+        $this->assertAuthenticatedAs($user);
+        $this->get(route('profile.edit'))->assertOk();
+        $this->assertFalse(DB::table('sessions')->where('id', 'stolen')->exists());
+        $this->assertTrue(DB::table('sessions')->where('id', 'unrelated')->exists());
+    }
+
+    public function test_a_session_made_with_an_old_password_is_signed_out(): void
+    {
+        $user = User::factory()->create();
+
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+        $this->get(route('profile.edit'))->assertOk();
+
+        // Changed from another device.
+        $user->update(['password' => 'new-password']);
+        $this->app['auth']->forgetGuards();
+
+        $this->get(route('profile.edit'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    private function createPasskey(User $user, string $credentialId): void
+    {
+        DB::table('passkeys')->insert([
+            'user_id' => $user->id,
+            'name' => 'Chave',
+            'credential_id' => $credentialId,
+            'credential' => '{}',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function storeSession(User $user, string $id): void
+    {
+        DB::table('sessions')->insert([
+            'id' => $id,
+            'user_id' => $user->id,
+            'payload' => '',
+            'last_activity' => time(),
+        ]);
     }
 
     public function test_correct_password_must_be_provided_to_update_password()

@@ -235,6 +235,8 @@ const docxEngine: Engine = async (host, attachment, _scroller, signal) => {
         renderComments: false,
         useBase64URL: true,
         experimental: false,
+        // Embedded HTML would run its scripts with the reader's session.
+        renderAltChunks: false,
     });
     sanitizeLinks(content);
 

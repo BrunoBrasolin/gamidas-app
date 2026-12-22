@@ -41,6 +41,12 @@ final class BankSettlementService
     private const MAX_CANDIDATES = 500;
 
     /**
+     * How much the chosen shares may exceed the transfer, for a value
+     * rounded down (R$ 484,00 for R$ 484,69).
+     */
+    private const ROUNDING_CENTS = 100;
+
+    /**
      * Candidates per user, loaded once per request.
      *
      * @var array<int, list<SettlementCandidate>>
@@ -141,7 +147,7 @@ final class BankSettlementService
         $user = $transaction->user;
         $partner = $this->partnerOf($user);
 
-        if ($partner === null || $transaction->amount_cents === 0) {
+        if ($partner === null || $transaction->amount_cents === 0 || ! $this->isBetween($transaction, $partner)) {
             return null;
         }
 
@@ -184,6 +190,10 @@ final class BankSettlementService
      * the share. Expenses the other member already settled from their bank
      * are only linked.
      *
+     * The actor cannot confirm the expenses they registered on their word
+     * alone, so paying one of those takes a transfer the bank shows to be
+     * with the other member and whose value covers the chosen shares.
+     *
      * @param  list<int>  $occurrenceIds
      * @return array{count: int, covered_cents: int} What the sender's shares add up to, net of the shares owed back.
      */
@@ -193,6 +203,10 @@ final class BankSettlementService
 
         if ($partner === null) {
             throw ValidationException::withMessages(['action' => 'O acerto da casa só funciona numa residência de duas pessoas.']);
+        }
+
+        if (! $transaction->channel->isTransfer() || $transaction->removed_at !== null) {
+            throw ValidationException::withMessages(['action' => 'Só um PIX ou uma transferência pode ser um acerto da casa.']);
         }
 
         $ids = array_values(array_unique($occurrenceIds));
@@ -218,6 +232,7 @@ final class BankSettlementService
             $paidAt = $transaction->date->setTime(12, 0);
             $note = 'Acerto da casa: '.$transaction->channel->label().' de '.$transaction->date->format('d/m/Y').' ('.Money::format($transaction->amount_cents).')';
             $covered = 0;
+            $needsProof = false;
 
             foreach ($occurrences as $occurrence) {
                 $payer = match ($occurrence->created_by_user_id) {
@@ -245,6 +260,7 @@ final class BankSettlementService
                         throw ValidationException::withMessages(['occurrence_ids' => $response->message() ?? 'Esta despesa não pode entrar no acerto.']);
                     }
 
+                    $needsProof = $needsProof || $payer->id === $partner->id;
                     $occurrence = $this->payments->confirm($occurrence, $actor, $paidAt, $payer, $note);
                 }
 
@@ -265,10 +281,46 @@ final class BankSettlementService
                 $covered += $payer->id === $senderId ? $share : -$share;
             }
 
+            if ($needsProof) {
+                $this->ensureProves($transaction, $partner, $covered);
+            }
+
             unset($this->candidates[$actor->id]);
 
             return ['count' => $occurrences->count(), 'covered_cents' => $covered];
         });
+    }
+
+    /**
+     * Refuse (undoing the whole settlement) a transfer that does not show
+     * the other member paid the shares: with someone else, or too small.
+     */
+    private function ensureProves(BankTransaction $transaction, User $partner, int $coveredCents): void
+    {
+        if (! $this->isBetween($transaction, $partner)) {
+            throw ValidationException::withMessages(['occurrence_ids' => "O banco não mostra {$partner->firstName()} nesta transação, então ela não comprova o pagamento das despesas que você cadastrou. {$partner->firstName()} pode confirmá-las em Despesas."]);
+        }
+
+        if ($coveredCents <= 0) {
+            throw ValidationException::withMessages(['occurrence_ids' => 'As despesas escolhidas não correspondem ao sentido desta transferência: quem enviou o dinheiro não devia nada nelas.']);
+        }
+
+        if ($coveredCents > $transaction->amount_cents + self::ROUNDING_CENTS) {
+            throw ValidationException::withMessages(['occurrence_ids' => 'As partes escolhidas somam '.Money::format($coveredCents).', mais do que o valor da transferência ('.Money::format($transaction->amount_cents).'). Escolha menos despesas.']);
+        }
+    }
+
+    /**
+     * Whether the transaction is a transfer with the given member, by the
+     * name the bank sent (the counterparty or, without one, the description).
+     */
+    private function isBetween(BankTransaction $transaction, User $partner): bool
+    {
+        $name = TransactionClassifier::normalize($partner->firstName());
+
+        return $transaction->channel->isTransfer()
+            && $name !== ''
+            && str_contains(' '.TransactionClassifier::normalize($transaction->counterparty_name ?? $transaction->description).' ', " {$name} ");
     }
 
     /**

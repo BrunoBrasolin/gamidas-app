@@ -30,6 +30,7 @@ class ProfileUpdateTest extends TestCase
             ->patch(route('profile.update'), [
                 'name' => 'Test User',
                 'email' => 'test@example.com',
+                'current_password' => 'password',
             ]);
 
         $response
@@ -59,6 +60,21 @@ class ProfileUpdateTest extends TestCase
             ->assertRedirect(route('profile.edit'));
 
         $this->assertNotNull($user->refresh()->email_verified_at);
+    }
+
+    public function test_changing_the_email_requires_the_current_password(): void
+    {
+        $user = User::factory()->create();
+        $email = $user->email;
+
+        foreach ([[], ['current_password' => 'wrong-password']] as $extra) {
+            $this
+                ->actingAs($user)
+                ->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'other@example.com', ...$extra])
+                ->assertSessionHasErrors('current_password');
+
+            $this->assertSame($email, $user->refresh()->email);
+        }
     }
 
     public function test_user_can_delete_their_account()

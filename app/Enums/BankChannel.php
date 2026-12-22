@@ -19,6 +19,15 @@ enum BankChannel: string
     case Fee = 'fee';
     case Other = 'other';
 
+    /**
+     * Whether the money went straight from one account to another, as a
+     * transfer between the members does.
+     */
+    public function isTransfer(): bool
+    {
+        return $this === self::Pix || $this === self::Transfer;
+    }
+
     public function label(): string
     {
         return match ($this) {

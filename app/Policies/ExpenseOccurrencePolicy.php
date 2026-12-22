@@ -6,6 +6,7 @@ use App\Models\BankSplitItem;
 use App\Models\BankTransaction;
 use App\Models\ExpenseOccurrence;
 use App\Models\User;
+use App\Services\Bank\BankSettlementService;
 use Illuminate\Auth\Access\Response;
 
 class ExpenseOccurrencePolicy
@@ -107,8 +108,9 @@ class ExpenseOccurrencePolicy
      * members, seen in the bank of either one, pays the share each owes on
      * the chosen household expenses. Unlike the reciprocal confirmation, the
      * creator may settle their own expense: the proof is the other member's
-     * money arriving in their bank, not their word. The payment is recorded
-     * in the name of the member who owed the share.
+     * money arriving in their bank, not their word (checked against the
+     * transfer by {@see BankSettlementService::settle()}). The payment is
+     * recorded in the name of the member who owed the share.
      */
     public function settle(User $user, ExpenseOccurrence $occurrence): Response
     {

@@ -1172,7 +1172,7 @@ final class BankCatalogService
      */
     private function settlementSuggestion(BankTransaction $transaction, ?BankRule $rule = null): ?BankSuggestion
     {
-        if ($this->settlements->partnerOf($transaction->user) === null) {
+        if (! $transaction->channel->isTransfer() || $this->settlements->partnerOf($transaction->user) === null) {
             return null;
         }
 

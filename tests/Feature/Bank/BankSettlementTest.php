@@ -344,4 +344,76 @@ class BankSettlementTest extends TestCase
 
         $this->assertSame(OccurrenceStatus::Pending, $bills[0]->fresh()->status);
     }
+
+    /**
+     * @param  list<ExpenseOccurrence>  $bills
+     */
+    private function assertSettlementRefused(BankTransaction $transaction, array $bills, string $error): void
+    {
+        $this->actingAs($this->bruno)
+            ->post(route('bank.transactions.catalog', $transaction), ['action' => 'settlement', 'occurrence_ids' => $this->ids($bills)])
+            ->assertSessionHasErrors($error);
+
+        foreach ($bills as $bill) {
+            $this->assertSame(OccurrenceStatus::Pending, $bill->fresh()->status);
+        }
+
+        $this->assertTrue($transaction->fresh()->isPending());
+        $this->assertSame(0, BankSettlementItem::query()->count());
+        $this->assertSame(0, PaymentEvent::query()->count());
+    }
+
+    public function test_only_a_pix_or_transfer_can_be_a_settlement(): void
+    {
+        $purchase = $this->createBankTransaction($this->brunoChecking, ['description' => 'Leticia Doces', 'amount' => -484.69, 'operationType' => 'CARTAO']);
+
+        $this->assertSettlementRefused($purchase, $this->brunosOctoberBills(), 'action');
+    }
+
+    public function test_a_pix_from_someone_else_does_not_pay_the_creators_own_expenses(): void
+    {
+        $bills = $this->brunosOctoberBills();
+        $pix = $this->createBankTransaction($this->brunoChecking, [
+            'description' => 'Transferência Recebida|Carlos Outro',
+            'amount' => 484.69,
+            'type' => 'CREDIT',
+            'operationType' => 'PIX',
+            'paymentData' => ['paymentMethod' => 'PIX', 'payer' => ['name' => 'Carlos Outro']],
+        ]);
+
+        $this->assertNull(app(BankCatalogService::class)->suggest($pix->fresh()));
+        $this->assertSettlementRefused($pix, $bills, 'occurrence_ids');
+    }
+
+    public function test_a_pix_smaller_than_the_shares_does_not_pay_them(): void
+    {
+        $this->assertSettlementRefused($this->pixFromLeticia(1.00), $this->brunosOctoberBills(), 'occurrence_ids');
+    }
+
+    public function test_money_sent_to_the_other_member_does_not_pay_what_they_owed(): void
+    {
+        $this->assertSettlementRefused($this->pixToBruno($this->brunoChecking), $this->brunosOctoberBills(), 'occurrence_ids');
+
+        // Sent to Letícia by name, but she is the one who owed the shares.
+        $sent = $this->createBankTransaction($this->brunoChecking, [
+            'description' => 'Transferência enviada|Leticia Souza',
+            'amount' => -484.69,
+            'operationType' => 'PIX',
+            'paymentData' => ['paymentMethod' => 'PIX', 'receiver' => ['name' => 'Leticia Souza']],
+        ]);
+
+        $this->assertSettlementRefused($sent, [$this->expense($this->bruno, 'Luz', 10_000, '2026-10-20')], 'occurrence_ids');
+    }
+
+    public function test_a_transfer_rounded_down_still_settles(): void
+    {
+        $bills = $this->brunosOctoberBills();
+        $pix = $this->pixFromLeticia(484.00);
+
+        $this->actingAs($this->bruno)
+            ->post(route('bank.transactions.catalog', $pix), ['action' => 'settlement', 'occurrence_ids' => $this->ids($bills)])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(OccurrenceStatus::Paid, $bills[0]->fresh()->status);
+    }
 }

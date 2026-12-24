@@ -254,4 +254,44 @@ class DecisionTest extends TestCase
 
         $this->assertSame('Original', $item->fresh()?->title);
     }
+
+    /**
+     * @return list<string>
+     */
+    private function titlesOf(Decision $decision, DecisionSide $side): array
+    {
+        return $decision->items()->where('side', $side)->pluck('title')->all();
+    }
+
+    public function test_any_member_can_reorder_the_items_of_a_side(): void
+    {
+        $decision = $this->decision();
+        [$a, $b, $c] = collect(['A', 'B', 'C'])->map(fn (string $title) => DecisionItem::factory()->for($decision)->create(['title' => $title]))->all();
+        DecisionItem::factory()->for($decision)->create(['title' => 'X', 'side' => DecisionSide::Con]);
+
+        $this->actingAs($this->leticia)
+            ->put(route('decisions.items.order', $decision), ['ids' => [$c->id, $a->id, $b->id]])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+        $this->assertSame(['C', 'A', 'B'], $this->titlesOf($decision, DecisionSide::Pro));
+
+        // New items and items from the other side go to the end.
+        $this->post(route('decisions.items.store', $decision), ['side' => 'pro', 'title' => 'D']);
+        $this->put(route('decisions.items.update', [$decision, $c]), ['side' => 'con', 'title' => 'C']);
+        $this->put(route('decisions.items.update', [$decision, $a]), ['side' => 'pro', 'title' => 'A2']);
+
+        $this->assertSame(['A2', 'B', 'D'], $this->titlesOf($decision, DecisionSide::Pro));
+        $this->assertSame(['X', 'C'], $this->titlesOf($decision, DecisionSide::Con));
+    }
+
+    public function test_items_of_other_decisions_are_not_reordered(): void
+    {
+        $outside = DecisionItem::factory()->for($this->outsiderDecision())->create();
+        $this->actingAs($this->bruno);
+
+        $this->put(route('decisions.items.order', $outside->decision_id), ['ids' => [$outside->id]])->assertNotFound();
+        $this->put(route('decisions.items.order', $this->decision()), ['ids' => [$outside->id]])->assertSessionHasNoErrors();
+
+        $this->assertSame(0, $outside->fresh()?->sort_order);
+    }
 }

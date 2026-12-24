@@ -318,7 +318,7 @@ Em **Settings › Secrets and variables › Actions**:
 ### Decisões
 
 - As decisões (`decisions`) e seus itens (`decision_items`) pertencem à **residência**: todos os membros veem, criam, editam e excluem; as de outra residência respondem **404**. Fica registrado quem criou cada decisão e cada item (`created_by_user_id`).
-- Cada item é um **pró** ou um **contra** (`DecisionSide`), com título obrigatório (até 120 caracteres) e comentário opcional (até 1.000), na ordem em que foi adicionado. Ao editar, dá para passá-lo para o outro lado.
+- Cada item é um **pró** ou um **contra** (`DecisionSide`), com título obrigatório (até 120 caracteres) e comentário opcional (até 1.000), que entra no fim do seu lado; qualquer membro arrasta para mudar a ordem dentro do lado (`sort_order`). Ao editar, dá para passá-lo para o outro lado, onde vai para o fim.
 - A ordem da lista (`sort_order`) é da casa: qualquer membro arrasta os cartões e todos veem a mesma ordem. Decisão nova entra no topo. No celular, arrasta-se pela alça do cartão; no teclado, com a alça em foco, as setas movem. A barra compara só a **quantidade** de prós e contras: o app não sugere o que escolher.
 - Excluir uma decisão remove todos os seus itens.
 

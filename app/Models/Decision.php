@@ -54,12 +54,12 @@ class Decision extends Model
     }
 
     /**
-     * The pros and cons, in the order they were added.
+     * The pros and cons, each side in the order its items were arranged.
      *
      * @return HasMany<DecisionItem, $this>
      */
     public function items(): HasMany
     {
-        return $this->hasMany(DecisionItem::class)->orderBy('id');
+        return $this->hasMany(DecisionItem::class)->orderBy('sort_order')->orderBy('id');
     }
 }

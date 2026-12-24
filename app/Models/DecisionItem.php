@@ -18,11 +18,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property DecisionSide $side
  * @property string $title
  * @property string|null $comment
+ * @property int $sort_order
  * @property int|null $created_by_user_id
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['decision_id', 'side', 'title', 'comment', 'created_by_user_id'])]
+#[Fillable(['decision_id', 'side', 'title', 'comment', 'sort_order', 'created_by_user_id'])]
 class DecisionItem extends Model
 {
     public const MAX_TITLE = 120;
@@ -44,7 +45,7 @@ class DecisionItem extends Model
      */
     protected function casts(): array
     {
-        return ['side' => DecisionSide::class];
+        return ['side' => DecisionSide::class, 'sort_order' => 'integer'];
     }
 
     /**

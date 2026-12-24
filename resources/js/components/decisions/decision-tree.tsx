@@ -1,8 +1,9 @@
-import { Form } from '@inertiajs/react';
-import { Pencil, Plus } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Form, router } from '@inertiajs/react';
+import { GripVertical, Pencil, Plus } from 'lucide-react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { DecisionItemDialog } from '@/components/decisions/decision-item-dialog';
+import { useDragOrder } from '@/components/decisions/use-drag-order';
 import { FormField } from '@/components/finance/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -80,6 +81,35 @@ function Side({
 }) {
     const { icon: Icon, header, plural } = SIDES[side];
     const mirrored = side === 'pro';
+    const { order, dragging, itemProps, handleProps } = useDragOrder(
+        items.map((item) => item.id),
+        (ids) =>
+            router
+                .optimistic<{ decision: Decision }>(({ decision }) => ({
+                    decision: {
+                        ...decision,
+                        items: [
+                            ...decision.items.filter(
+                                (item) => !ids.includes(item.id),
+                            ),
+                            ...ids.flatMap(
+                                (id) =>
+                                    decision.items.find(
+                                        (item) => item.id === id,
+                                    ) ?? [],
+                            ),
+                        ],
+                    },
+                }))
+                .put(
+                    decisions.items.order.url(decisionId),
+                    { ids },
+                    { preserveScroll: true, preserveState: true },
+                ),
+    );
+    const sorted = order.flatMap(
+        (id) => items.find((item) => item.id === id) ?? [],
+    );
 
     return (
         <section aria-labelledby={`side-${side}`} className="min-w-0">
@@ -109,13 +139,44 @@ function Side({
                     mirrored ? '@4xl:mr-28 @4xl:ml-0' : '@4xl:ml-28',
                 )}
             >
-                {items.map((item) => (
-                    <Branch key={item.id} mirrored={mirrored}>
-                        <DecisionItemDialog
-                            decisionId={decisionId}
-                            item={item}
-                            trigger={<ItemButton item={item} />}
-                        />
+                {sorted.map((item) => (
+                    <Branch
+                        key={item.id}
+                        mirrored={mirrored}
+                        {...itemProps(item.id)}
+                        className={cn(
+                            'select-none',
+                            dragging !== null && 'cursor-grabbing',
+                        )}
+                    >
+                        <div
+                            className={cn(
+                                'flex items-start rounded-md',
+                                mirrored && '@4xl:flex-row-reverse',
+                                dragging === item.id &&
+                                    'bg-accent ring-2 ring-ring',
+                            )}
+                        >
+                            <DecisionItemDialog
+                                decisionId={decisionId}
+                                item={item}
+                                trigger={<ItemButton item={item} />}
+                            />
+                            {items.length > 1 && (
+                                <button
+                                    type="button"
+                                    {...handleProps(item.id)}
+                                    aria-label={`Mover ${item.title} (use as setas)`}
+                                    title="Arraste para mudar a ordem"
+                                    className="shrink-0 cursor-grab touch-none rounded-md p-2 text-muted-foreground/60 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 active:cursor-grabbing"
+                                >
+                                    <GripVertical
+                                        className="size-4"
+                                        aria-hidden
+                                    />
+                                </button>
+                            )}
+                        </div>
                     </Branch>
                 ))}
                 <AddItem
@@ -132,17 +193,20 @@ function Side({
 function Branch({
     mirrored,
     last = false,
+    className,
     children,
-}: {
+    ...props
+}: ComponentProps<'li'> & {
     mirrored: boolean;
     last?: boolean;
-    children: ReactNode;
 }) {
     return (
         <li
+            {...props}
             className={cn(
                 'group/branch relative pt-6 pl-12 duration-300 motion-safe:animate-in motion-safe:fade-in',
                 mirrored && '@4xl:pr-12 @4xl:pl-0 @4xl:text-right',
+                className,
             )}
         >
             <span
@@ -181,14 +245,14 @@ function dotPosition(mirrored: boolean) {
 function ItemButton({
     item,
     ...props
-}: { item: DecisionItem } & React.ComponentProps<'button'>) {
+}: { item: DecisionItem } & ComponentProps<'button'>) {
     const mirrored = item.side === 'pro';
 
     return (
         <button
             type="button"
             className={cn(
-                'flex w-full items-start gap-2 rounded-md px-3 py-1.5 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                'flex min-w-0 flex-1 items-start gap-2 rounded-md px-3 py-1.5 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
                 mirrored && '@4xl:flex-row-reverse @4xl:text-right',
             )}
             {...props}

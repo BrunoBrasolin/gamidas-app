@@ -27,6 +27,11 @@ export function useDragOrder(ids: number[], onChange: (ids: number[]) => void) {
     useEffect(() => () => stop.current?.(), []);
 
     function start(event: PointerEvent<HTMLElement>, id: number) {
+        // React also bubbles events here from dialogs opened by the item.
+        if (!event.currentTarget.contains(event.target as Node)) {
+            return;
+        }
+
         dragged.current = false;
 
         const onHandle = (event.target as Element).closest(

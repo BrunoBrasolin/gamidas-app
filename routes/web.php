@@ -230,6 +230,7 @@ Route::middleware(['auth', 'verified', 'household'])->group(function () {
             Route::delete('{decision}', [DecisionController::class, 'destroy'])->name('destroy');
 
             Route::post('{decision}/items', [DecisionItemController::class, 'store'])->name('items.store');
+            Route::put('{decision}/items/order', [DecisionItemController::class, 'order'])->name('items.order');
             Route::put('{decision}/items/{item}', [DecisionItemController::class, 'update'])->name('items.update');
             Route::delete('{decision}/items/{item}', [DecisionItemController::class, 'destroy'])->name('items.destroy');
         });

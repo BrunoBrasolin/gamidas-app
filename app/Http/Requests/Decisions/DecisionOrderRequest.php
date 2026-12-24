@@ -5,7 +5,8 @@ namespace App\Http\Requests\Decisions;
 use App\Http\Requests\Finance\FinanceRequest;
 
 /**
- * Validates the new order of the household's decisions.
+ * Validates the new order of the household's decisions, or of the items of
+ * the decision in the route.
  */
 class DecisionOrderRequest extends FinanceRequest
 {

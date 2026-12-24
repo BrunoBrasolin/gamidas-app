@@ -7,6 +7,8 @@ use App\Http\Controllers\Bank\BankInboxController;
 use App\Http\Controllers\Bank\BankRuleController;
 use App\Http\Controllers\Calendar\CalendarEventController;
 use App\Http\Controllers\ComplementaryHours\ComplementaryActivityController;
+use App\Http\Controllers\Decisions\DecisionController;
+use App\Http\Controllers\Decisions\DecisionItemController;
 use App\Http\Controllers\Finance\DashboardController;
 use App\Http\Controllers\Finance\ExpensePaymentController;
 use App\Http\Controllers\Finance\HouseholdExpenseController;
@@ -212,6 +214,23 @@ Route::middleware(['auth', 'verified', 'household'])->group(function () {
             Route::post('places', [RoulettePlaceController::class, 'store'])->name('places.store');
             Route::put('places/{place}', [RoulettePlaceController::class, 'update'])->name('places.update');
             Route::delete('places/{place}', [RoulettePlaceController::class, 'destroy'])->name('places.destroy');
+        });
+    });
+
+    // Decisions the household is weighing, each with its pros and cons.
+    // Any member can add, edit and remove them.
+    Route::prefix('decisions')->name('decisions.')->group(function () {
+        Route::get('/', [DecisionController::class, 'index'])->name('index');
+        Route::get('{decision}', [DecisionController::class, 'show'])->name('show');
+
+        Route::middleware('throttle:finance-writes')->scopeBindings()->group(function () {
+            Route::post('/', [DecisionController::class, 'store'])->name('store');
+            Route::put('{decision}', [DecisionController::class, 'update'])->name('update');
+            Route::delete('{decision}', [DecisionController::class, 'destroy'])->name('destroy');
+
+            Route::post('{decision}/items', [DecisionItemController::class, 'store'])->name('items.store');
+            Route::put('{decision}/items/{item}', [DecisionItemController::class, 'update'])->name('items.update');
+            Route::delete('{decision}/items/{item}', [DecisionItemController::class, 'destroy'])->name('items.destroy');
         });
     });
 

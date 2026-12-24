@@ -14,6 +14,7 @@ import {
     LibraryBig,
     PiggyBank,
     Receipt,
+    Scale,
     Sheet,
     SlidersHorizontal,
     Tags,
@@ -26,6 +27,7 @@ import attention from '@/routes/attention';
 import bank from '@/routes/bank';
 import calendar from '@/routes/calendar';
 import complementaryHours from '@/routes/complementary-hours';
+import decisions from '@/routes/decisions';
 import expenses from '@/routes/expenses';
 import investments from '@/routes/investments';
 import games from '@/routes/games';
@@ -62,6 +64,13 @@ export const navGroups: NavGroup[] = [
                 href: calendar.index(),
                 icon: CalendarDays,
                 activePrefix: '/dashboard/calendar',
+            },
+            {
+                // Pros and cons, shared by the household.
+                title: 'Decisões',
+                href: decisions.index(),
+                icon: Scale,
+                activePrefix: '/decisions',
             },
         ],
     },

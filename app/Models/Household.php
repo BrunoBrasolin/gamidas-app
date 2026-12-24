@@ -57,6 +57,14 @@ class Household extends Model
     }
 
     /**
+     * @return HasMany<Decision, $this>
+     */
+    public function decisions(): HasMany
+    {
+        return $this->hasMany(Decision::class);
+    }
+
+    /**
      * @return HasMany<WatchedItem, $this>
      */
     public function watchedItems(): HasMany

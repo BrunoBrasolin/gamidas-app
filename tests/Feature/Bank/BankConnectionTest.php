@@ -120,6 +120,29 @@ class BankConnectionTest extends TestCase
             && $request['options']['clientUserId'] === app(BankConnectionService::class)->clientUserId($this->bruno));
     }
 
+    public function test_the_accounts_page_warns_before_the_consent_expires_and_asks_to_reconnect_after(): void
+    {
+        $connection = $this->createBankConnection($this->bruno, attributes: ['consent_expires_at' => Date::now()->addDays(16)]);
+
+        $assertWarnings = fn (bool $expiring, bool $reconnect) => $this->actingAs($this->bruno)
+            ->get(route('bank.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('connections.0.consent_expiring', $expiring)
+                ->where('connections.0.needs_reconnect', $reconnect));
+
+        $assertWarnings(false, false);
+
+        $connection->update(['consent_expires_at' => Date::now()->addDays(15)]);
+        $assertWarnings(true, false);
+
+        $connection->update(['consent_expires_at' => Date::now()->subMinute()]);
+        $assertWarnings(false, true);
+
+        $connection->update(['consent_expires_at' => Date::now()->addYear(), 'status' => 'LOGIN_ERROR']);
+        $assertWarnings(false, true);
+    }
+
     public function test_the_accounts_page_is_private(): void
     {
         $connection = $this->createBankConnection($this->bruno);

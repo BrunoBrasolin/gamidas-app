@@ -16,17 +16,26 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int $household_id
  * @property string $title
+ * @property int $sort_order
  * @property int|null $created_by_user_id
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['household_id', 'title', 'created_by_user_id'])]
+#[Fillable(['household_id', 'title', 'sort_order', 'created_by_user_id'])]
 class Decision extends Model
 {
     public const MAX_TITLE = 120;
 
     /** @use HasFactory<DecisionFactory> */
     use HasFactory;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['sort_order' => 'integer'];
+    }
 
     /**
      * @return BelongsTo<Household, $this>

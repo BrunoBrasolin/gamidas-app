@@ -59,23 +59,60 @@ class DecisionTest extends TestCase
                 ->where('decisions.0.cons_count', 1));
     }
 
-    public function test_changing_an_item_moves_its_decision_to_the_top(): void
+    /**
+     * @return list<string>
+     */
+    private function listedTitles(): array
     {
-        $this->travelTo(now()->subHour());
-        $older = $this->decision('Antiga');
-        $this->travel(10)->minutes();
-        $this->decision('Nova');
-        $this->travelBack();
+        return $this->household->decisions()->orderBy('sort_order')->latest('id')->pluck('title')->all();
+    }
 
-        $this->actingAs($this->bruno)
-            ->post(route('decisions.items.store', $older), ['side' => 'pro', 'title' => 'Mais espaço'])
-            ->assertSessionHasNoErrors();
+    public function test_any_member_can_reorder_the_decisions_for_the_whole_household(): void
+    {
+        [$a, $b, $c] = [$this->decision('A'), $this->decision('B'), $this->decision('C')];
+        $updatedAt = $a->fresh()?->updated_at;
+        $this->travel(5)->minutes();
+
+        $this->actingAs($this->leticia)
+            ->put(route('decisions.order'), ['ids' => [$b->id, $c->id, $a->id]])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
 
         $this->actingAs($this->bruno)
             ->get(route('decisions.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('decisions.0.title', 'Antiga')
-                ->where('decisions.1.title', 'Nova'));
+                ->where('decisions.0.title', 'B')
+                ->where('decisions.1.title', 'C')
+                ->where('decisions.2.title', 'A'));
+        $this->assertEquals($updatedAt, $a->fresh()?->updated_at);
+    }
+
+    public function test_a_new_decision_goes_to_the_top_and_changing_an_item_keeps_the_order(): void
+    {
+        [$a, $b] = [$this->decision('A'), $this->decision('B')];
+        $this->actingAs($this->bruno);
+        $this->put(route('decisions.order'), ['ids' => [$a->id, $b->id]]);
+        $this->post(route('decisions.store'), ['title' => 'C']);
+        $this->post(route('decisions.store'), ['title' => 'D']);
+        $this->post(route('decisions.items.store', $b), ['side' => 'pro', 'title' => 'Mais espaço']);
+
+        $this->assertSame(['D', 'C', 'A', 'B'], $this->listedTitles());
+    }
+
+    public function test_reordering_validates_the_ids_and_ignores_other_households(): void
+    {
+        $outside = $this->outsiderDecision();
+        $own = $this->decision();
+        $this->actingAs($this->bruno);
+
+        foreach ([[], 'x', ['x'], [$own->id, $own->id]] as $ids) {
+            $this->put(route('decisions.order'), ['ids' => $ids])->assertSessionHasErrors();
+        }
+
+        $this->put(route('decisions.order'), ['ids' => [$own->id, $outside->id]])->assertSessionHasNoErrors();
+
+        $this->assertSame(1, $own->fresh()?->sort_order);
+        $this->assertSame(0, $outside->fresh()?->sort_order);
     }
 
     public function test_a_member_creates_a_decision_and_goes_to_its_page(): void

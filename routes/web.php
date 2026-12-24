@@ -225,6 +225,7 @@ Route::middleware(['auth', 'verified', 'household'])->group(function () {
 
         Route::middleware('throttle:finance-writes')->scopeBindings()->group(function () {
             Route::post('/', [DecisionController::class, 'store'])->name('store');
+            Route::put('order', [DecisionController::class, 'order'])->name('order');
             Route::put('{decision}', [DecisionController::class, 'update'])->name('update');
             Route::delete('{decision}', [DecisionController::class, 'destroy'])->name('destroy');
 

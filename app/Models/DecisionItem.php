@@ -33,7 +33,7 @@ class DecisionItem extends Model
     use HasFactory;
 
     /**
-     * Changing an item moves its decision to the top of the list.
+     * Changing an item counts as updating its decision.
      *
      * @var list<string>
      */

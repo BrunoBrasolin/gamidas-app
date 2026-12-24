@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Decisions;
 use App\Enums\DecisionSide;
 use App\Http\Controllers\Concerns\InteractsWithHousehold;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Decisions\DecisionOrderRequest;
 use App\Http\Requests\Decisions\DecisionRequest;
 use App\Models\Decision;
 use App\Models\DecisionItem;
+use App\Services\DecisionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -18,8 +20,13 @@ class DecisionController extends Controller
 {
     use InteractsWithHousehold;
 
+    public function __construct(private readonly DecisionService $decisions)
+    {
+        //
+    }
+
     /**
-     * The household's decisions, the ones changed last first.
+     * The household's decisions, in the order its members arranged them.
      */
     public function index(Request $request): Response
     {
@@ -29,7 +36,7 @@ class DecisionController extends Controller
                 'items as pros_count' => fn ($query) => $query->where('side', DecisionSide::Pro),
                 'items as cons_count' => fn ($query) => $query->where('side', DecisionSide::Con),
             ])
-            ->latest('updated_at')
+            ->orderBy('sort_order')
             ->latest('id')
             ->get();
 
@@ -67,10 +74,7 @@ class DecisionController extends Controller
 
     public function store(DecisionRequest $request): RedirectResponse
     {
-        $decision = $this->household($request)->decisions()->create([
-            'title' => $request->validated('title'),
-            'created_by_user_id' => $this->user($request)->id,
-        ]);
+        $decision = $this->decisions->create($this->household($request), $this->user($request), (string) $request->validated('title'));
 
         return to_route('decisions.show', $decision);
     }
@@ -80,6 +84,16 @@ class DecisionController extends Controller
         $decision->update(['title' => $request->validated('title')]);
 
         $this->toast('Decisão renomeada.');
+
+        return back();
+    }
+
+    /**
+     * Save the order the decisions were dragged into.
+     */
+    public function order(DecisionOrderRequest $request): RedirectResponse
+    {
+        $this->decisions->reorder($this->household($request), $request->ids());
 
         return back();
     }

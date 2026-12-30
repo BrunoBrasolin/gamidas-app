@@ -60,6 +60,24 @@ class HouseholdSettlementTest extends TestCase
         app(HouseholdSettlementService::class)->settle($actor, Month::parse($month), $netCents);
     }
 
+    public function test_the_dashboard_shows_each_member_the_balance_of_its_month(): void
+    {
+        $this->bothWays();
+
+        foreach ([[$this->bruno, 'Letícia', 2_000], [$this->leticia, 'Bruno', -2_000]] as [$viewer, $partner, $net]) {
+            $this->actingAs($viewer)
+                ->get(route('dashboard', ['month' => '2026-12']))
+                ->assertInertia(fn (Assert $page) => $page
+                    ->where('balance.month', '2026-12')
+                    ->where('balance.partner.first_name', $partner)
+                    ->where('balance.net_cents', $net));
+        }
+
+        $this->actingAs($this->bruno)
+            ->get(route('dashboard', ['month' => '2026-11']))
+            ->assertInertia(fn (Assert $page) => $page->where('balance.month', '2026-11')->where('balance.count', 0));
+    }
+
     public function test_what_each_owes_is_netted_into_one_balance(): void
     {
         $this->bothWays();

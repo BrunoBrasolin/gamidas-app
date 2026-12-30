@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { HandCoins, Undo2 } from 'lucide-react';
+import { ChevronRight, HandCoins, Undo2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/finance/confirm-dialog';
 import { Money } from '@/components/finance/money';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,86 @@ import { Card, CardContent } from '@/components/ui/card';
 import { formatDate, formatMoney, formatMonth } from '@/lib/format';
 import expenses from '@/routes/expenses';
 import type { HouseholdBalance } from '@/types';
+
+/** Nothing owed, settled or left open: there is nothing to tell. */
+function isEmpty(balance: HouseholdBalance): boolean {
+    return (
+        balance.count === 0 &&
+        balance.settlements.length === 0 &&
+        balance.earlier.length === 0
+    );
+}
+
+/** Who pays how much to whom. */
+function BalanceHeadline({ balance }: { balance: HouseholdBalance }) {
+    const { partner, net_cents: net } = balance;
+
+    if (balance.count === 0) {
+        return balance.settlements.length > 0
+            ? 'Tudo acertado'
+            : 'Nada em aberto';
+    }
+
+    if (net > 0) {
+        return (
+            <>
+                Você paga <Money cents={net} /> para {partner.first_name}
+            </>
+        );
+    }
+
+    if (net < 0) {
+        return (
+            <>
+                {partner.first_name} paga <Money cents={-net} /> para você
+            </>
+        );
+    }
+
+    return 'Vocês estão quites';
+}
+
+/**
+ * The balance in one line, for the dashboard: the whole card leads to the
+ * month's expenses, where it is explained and settled.
+ */
+export function BalanceSummary({ balance }: { balance: HouseholdBalance }) {
+    if (isEmpty(balance)) {
+        return null;
+    }
+
+    return (
+        <Link
+            href={expenses.index({ query: { month: balance.month } })}
+            className="flex items-center gap-3 rounded-xl border bg-card p-4 text-card-foreground shadow-sm outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+            <HandCoins
+                className="size-5 shrink-0 text-muted-foreground"
+                aria-hidden
+            />
+            <span className="min-w-0 flex-1">
+                <span className="block text-sm text-muted-foreground">
+                    Saldo entre vocês em {formatMonth(balance.month)}
+                </span>
+                <span className="block text-lg font-semibold tracking-tight">
+                    <BalanceHeadline balance={balance} />
+                </span>
+                {balance.earlier.length > 0 && (
+                    <span className="block text-xs text-amber-700 dark:text-amber-400">
+                        Também em aberto:{' '}
+                        {balance.earlier
+                            .map((earlier) => formatMonth(earlier.month))
+                            .join(', ')}
+                    </span>
+                )}
+            </span>
+            <ChevronRight
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden
+            />
+        </Link>
+    );
+}
 
 /**
  * What the two members owe each other in the month, netted into a single
@@ -23,11 +103,7 @@ export function BalanceCard({ balance }: { balance: HouseholdBalance }) {
     } = balance;
     const month = formatMonth(balance.month);
 
-    if (
-        balance.count === 0 &&
-        balance.settlements.length === 0 &&
-        balance.earlier.length === 0
-    ) {
+    if (isEmpty(balance)) {
         return null;
     }
 
@@ -40,25 +116,7 @@ export function BalanceCard({ balance }: { balance: HouseholdBalance }) {
                             Saldo entre vocês em {month}
                         </h2>
                         <p className="text-xl font-semibold tracking-tight">
-                            {balance.count === 0 ? (
-                                balance.settlements.length > 0 ? (
-                                    'Tudo acertado'
-                                ) : (
-                                    'Nada em aberto'
-                                )
-                            ) : net > 0 ? (
-                                <>
-                                    Você paga <Money cents={net} /> para{' '}
-                                    {partner.first_name}
-                                </>
-                            ) : net < 0 ? (
-                                <>
-                                    {partner.first_name} paga{' '}
-                                    <Money cents={-net} /> para você
-                                </>
-                            ) : (
-                                'Vocês estão quites'
-                            )}
+                            <BalanceHeadline balance={balance} />
                         </p>
                         {balance.count > 0 && (
                             <p className="text-sm text-muted-foreground">

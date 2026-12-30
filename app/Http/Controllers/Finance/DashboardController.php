@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Presenters\ExpensePresenter;
 use App\Models\ExpenseOccurrence;
 use App\Services\CalendarService;
+use App\Services\HouseholdSettlementService;
 use App\Services\HouseholdSummary;
 use App\Services\PersonalSummary;
 use App\Services\ProportionalSplitter;
@@ -32,6 +33,7 @@ class DashboardController extends Controller
         PersonalSummary $personalSummary,
         ProportionalSplitter $splitter,
         CalendarService $calendar,
+        HouseholdSettlementService $settlements,
     ): Response {
         $user = $this->user($request);
         $household = $this->household($request);
@@ -60,6 +62,7 @@ class DashboardController extends Controller
             'combinedSalaryCents' => array_sum($salaries),
             'proportions' => $splitter->basisPoints($salaries),
             'household' => $householdSummary->month($household, $month),
+            'balance' => $settlements->balance($user, $month),
             'personal' => $personalSummary->month($user, $month),
             'upcoming' => $presenter->occurrences($upcoming),
             'events' => $events,

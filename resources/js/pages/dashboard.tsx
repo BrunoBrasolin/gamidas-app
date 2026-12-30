@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { EventIcon } from '@/components/calendar/event-badge';
+import { BalanceSummary } from '@/components/finance/balance-card';
 import { EmptyState } from '@/components/finance/empty-state';
 import { Money } from '@/components/finance/money';
 import { MonthNavigator } from '@/components/finance/month-navigator';
@@ -46,6 +47,7 @@ import personal from '@/routes/personal';
 import shows from '@/routes/shows';
 import type {
     CalendarEvent,
+    HouseholdBalance,
     HouseholdMonthSummary,
     Member,
     Occurrence,
@@ -58,6 +60,8 @@ type Props = {
     combinedSalaryCents: number;
     proportions: Record<number, number>;
     household: HouseholdMonthSummary;
+    /** Null unless the household has exactly two members. */
+    balance: HouseholdBalance | null;
     personal: PersonalMonthSummary;
     upcoming: Occurrence[];
     events: CalendarEvent[];
@@ -69,6 +73,7 @@ export default function Dashboard({
     combinedSalaryCents,
     proportions,
     household: summary,
+    balance,
     personal: mine,
     upcoming,
     events,
@@ -132,6 +137,8 @@ export default function Dashboard({
                         </AlertDescription>
                     </Alert>
                 )}
+
+                {balance && <BalanceSummary balance={balance} />}
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <StatCard

@@ -2,6 +2,7 @@ import { Form, usePage } from '@inertiajs/react';
 import {
     ArrowLeftRight,
     Ban,
+    ChevronDown,
     HandCoins,
     Home,
     Link2,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { CatalogRule } from '@/components/bank/catalog-rule';
 import { LinkCandidates, useLinkable } from '@/components/bank/link-candidates';
 import { SettlementCandidates } from '@/components/bank/settlement-candidates';
 import {
@@ -23,7 +25,6 @@ import type { SplitPartDraft } from '@/components/bank/split-parts';
 import { FormField } from '@/components/finance/form-field';
 import { Money } from '@/components/finance/money';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -34,10 +35,9 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import bank from '@/routes/bank';
 import type {
@@ -62,13 +62,13 @@ const OUT_ACTIONS: {
     {
         value: 'household',
         label: 'Despesa da casa',
-        hint: 'Nova despesa dividida pelos salários',
+        hint: 'Nova, dividida pelos salários',
         icon: Home,
     },
     {
         value: 'link',
-        label: 'Despesa existente',
-        hint: 'Já cadastrada, pendente ou paga: aluguel, parcela…',
+        label: 'Já cadastrada',
+        hint: 'Vincular: aluguel, parcela…',
         icon: Link2,
     },
     {
@@ -127,6 +127,14 @@ const IN_ACTIONS: typeof OUT_ACTIONS = [
     },
 ];
 
+/** The everyday choices; the others wait behind "Mais opções". */
+const EVERYDAY_ACTIONS: BankCatalogAction[] = [
+    'household',
+    'link',
+    'personal',
+    'income',
+];
+
 /**
  * Catalogues an imported transaction: a new household or personal expense,
  * a link to an expense that already exists, income, an investment, a house
@@ -134,6 +142,9 @@ const IN_ACTIONS: typeof OUT_ACTIONS = [
  * existing expense, part a personal one), or ignored. The choice can be
  * remembered as a rule for the counterparty, so the next transactions come
  * with it suggested (or applied); a split never is.
+ *
+ * Only the everyday choices show at first, along with the one suggested for
+ * this transaction.
  */
 export function CatalogDialog({
     transaction,
@@ -154,10 +165,10 @@ export function CatalogDialog({
             ? others[0]
             : null;
     const base = outgoing ? OUT_ACTIONS : IN_ACTIONS;
+    // In the order they show: the everyday ones come first in each list.
     const actions = [
-        ...base.slice(0, outgoing ? 2 : 1),
+        ...base,
         ...(partner ? [SETTLEMENT_ACTION] : []),
-        ...base.slice(outgoing ? 2 : 1),
         ...(outgoing ? [SPLIT_ACTION] : []),
         ...(canOffset ? [OFFSET_ACTION] : []),
     ];
@@ -192,6 +203,7 @@ export function CatalogDialog({
         null;
 
     const [open, setOpen] = useState(false);
+    const [showAll, setShowAll] = useState(false);
     const [action, setAction] = useState<BankCatalogAction>(initialAction);
     const [offsetId, setOffsetId] = useState<number | null>(initialOffset);
     const [occurrenceId, setOccurrenceId] = useState<number | null>(
@@ -234,10 +246,26 @@ export function CatalogDialog({
     const splitHousehold =
         action === 'split' && parts.some((part) => part.action === 'household');
 
+    const extras = actions.filter(
+        (option) =>
+            !EVERYDAY_ACTIONS.includes(option.value) &&
+            option.value !== initialAction,
+    );
+    // A button to reveal a single option would take the place of the option.
+    const collapsible = extras.length > 1;
+    const visible =
+        showAll || !collapsible
+            ? actions
+            : actions.filter(
+                  (option) =>
+                      !extras.includes(option) || option.value === action,
+              );
+
     // Split starting from the expense chosen to link, when there is one.
     const startSplit = (linked: BankCandidate | null) => {
         setParts(initialSplit(transaction, linked));
         setAction('split');
+        setShowAll(true);
     };
 
     return (
@@ -245,6 +273,7 @@ export function CatalogDialog({
             open={open}
             onOpenChange={(next) => {
                 if (next) {
+                    setShowAll(false);
                     setAction(initialAction);
                     setOccurrenceId(initialOccurrence);
                     setSettlementIds(initialSettlement);
@@ -283,8 +312,15 @@ export function CatalogDialog({
                                 <legend className="mb-1.5 text-sm font-medium">
                                     O que é?
                                 </legend>
-                                <div className="grid gap-2 sm:grid-cols-2">
-                                    {actions.map((option) => (
+                                <div
+                                    className={cn(
+                                        'grid gap-2',
+                                        outgoing
+                                            ? 'sm:grid-cols-3'
+                                            : 'sm:grid-cols-2',
+                                    )}
+                                >
+                                    {visible.map((option) => (
                                         <label
                                             key={option.value}
                                             className={cn(
@@ -331,6 +367,27 @@ export function CatalogDialog({
                                         </label>
                                     ))}
                                 </div>
+                                {collapsible && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="justify-self-start text-muted-foreground"
+                                        aria-expanded={showAll}
+                                        onClick={() => setShowAll(!showAll)}
+                                    >
+                                        {showAll
+                                            ? 'Menos opções'
+                                            : 'Mais opções'}
+                                        <ChevronDown
+                                            className={cn(
+                                                'transition-transform',
+                                                showAll && 'rotate-180',
+                                            )}
+                                            aria-hidden
+                                        />
+                                    </Button>
+                                )}
                                 {errors.action && (
                                     <p className="text-sm text-red-600 dark:text-red-400">
                                         {errors.action}
@@ -456,126 +513,47 @@ export function CatalogDialog({
                                 />
                             )}
 
-                            <div
-                                className={cn(
-                                    'space-y-2 rounded-md border p-3',
-                                    (action === 'offset' ||
-                                        action === 'split') &&
-                                        'hidden',
-                                )}
-                            >
-                                <input
-                                    type="hidden"
-                                    name="remember"
-                                    value={
-                                        remember && action !== 'split'
-                                            ? '1'
-                                            : '0'
+                            <input
+                                type="hidden"
+                                name="remember"
+                                value={
+                                    remember && action !== 'split' ? '1' : '0'
+                                }
+                            />
+                            <input
+                                type="hidden"
+                                name="auto_apply"
+                                value={autoApply ? '1' : '0'}
+                            />
+                            <input
+                                type="hidden"
+                                name="remember_amount"
+                                value={remember && rememberAmount ? '1' : '0'}
+                            />
+                            {action !== 'offset' && action !== 'split' && (
+                                <CatalogRule
+                                    transaction={transaction}
+                                    action={action}
+                                    remember={remember}
+                                    onRememberChange={setRemember}
+                                    onlyThisAmount={rememberAmount}
+                                    onOnlyThisAmountChange={setAmountChoice}
+                                    autoApply={autoApply}
+                                    onAutoApplyChange={setAutoApply}
+                                    keptRule={
+                                        adjustsRule &&
+                                        rememberAmount &&
+                                        ruleSuggestion?.rule
+                                            ? {
+                                                  label: ruleSuggestion.rule
+                                                      .label,
+                                                  suggests:
+                                                      ruleSuggestion.label,
+                                              }
+                                            : null
                                     }
                                 />
-                                <input
-                                    type="hidden"
-                                    name="auto_apply"
-                                    value={autoApply ? '1' : '0'}
-                                />
-                                <input
-                                    type="hidden"
-                                    name="remember_amount"
-                                    value={
-                                        remember && rememberAmount ? '1' : '0'
-                                    }
-                                />
-                                <div className="flex items-start gap-2">
-                                    <Checkbox
-                                        id={`catalog-remember-${transaction.id}`}
-                                        checked={remember}
-                                        onCheckedChange={(checked) =>
-                                            setRemember(checked === true)
-                                        }
-                                    />
-                                    <Label
-                                        htmlFor={`catalog-remember-${transaction.id}`}
-                                        className="leading-snug font-normal"
-                                    >
-                                        {`Lembrar para “${transaction.display_name}”: as próximas transações vêm com esta sugestão`}
-                                        {action === 'link' &&
-                                            ' (só para despesas recorrentes)'}
-                                    </Label>
-                                </div>
-                                {remember && (
-                                    <div
-                                        role="radiogroup"
-                                        aria-label="Valor da regra"
-                                        className="space-y-1 pl-6 text-sm"
-                                    >
-                                        {(
-                                            [
-                                                [false, 'Para qualquer valor'],
-                                                [
-                                                    true,
-                                                    `Só quando o valor for ${formatMoney(transaction.amount_cents)}`,
-                                                ],
-                                            ] as const
-                                        ).map(([onlyThis, label]) => (
-                                            <label
-                                                key={label}
-                                                className="flex cursor-pointer items-center gap-2"
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    checked={
-                                                        rememberAmount ===
-                                                        onlyThis
-                                                    }
-                                                    onChange={() =>
-                                                        setAmountChoice(
-                                                            onlyThis,
-                                                        )
-                                                    }
-                                                    className="accent-primary"
-                                                />
-                                                {label}
-                                            </label>
-                                        ))}
-                                        {adjustsRule &&
-                                            rememberAmount &&
-                                            ruleSuggestion?.rule && (
-                                                <p className="text-xs text-muted-foreground">
-                                                    A regra “
-                                                    {ruleSuggestion.rule.label}”
-                                                    continua sugerindo “
-                                                    {ruleSuggestion.label}” para
-                                                    os outros valores.
-                                                </p>
-                                            )}
-                                    </div>
-                                )}
-                                {remember && (
-                                    <div className="flex items-start gap-2 pl-6">
-                                        <Checkbox
-                                            id={`catalog-auto-${transaction.id}`}
-                                            checked={autoApply}
-                                            onCheckedChange={(checked) =>
-                                                setAutoApply(checked === true)
-                                            }
-                                        />
-                                        <div className="grid gap-0.5">
-                                            <Label
-                                                htmlFor={`catalog-auto-${transaction.id}`}
-                                                className="leading-snug font-normal"
-                                            >
-                                                Catalogar sozinho, sem passar
-                                                pela caixa de entrada
-                                            </Label>
-                                            <p className="text-xs text-muted-foreground">
-                                                As pendentes que batem com a
-                                                regra também são catalogadas
-                                                agora.
-                                            </p>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
+                            )}
 
                             <DialogFooter>
                                 <Button

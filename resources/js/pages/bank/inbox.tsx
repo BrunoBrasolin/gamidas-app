@@ -16,6 +16,7 @@ import { CatalogDialog } from '@/components/bank/catalog-dialog';
 import { SelectionBar } from '@/components/bank/selection-bar';
 import { ConfirmDialog } from '@/components/finance/confirm-dialog';
 import { EmptyState } from '@/components/finance/empty-state';
+import { FilterPanel } from '@/components/finance/filter-panel';
 import { FilterSelect } from '@/components/finance/filter-select';
 import { Money } from '@/components/finance/money';
 import { PageHeader } from '@/components/finance/page-header';
@@ -38,6 +39,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useQueryFilters } from '@/hooks/use-query-filters';
+import { optionLabel } from '@/lib/filters';
 import {
     formatDate,
     formatMoney,
@@ -62,6 +64,20 @@ type Filters = {
     month: string | null;
     suggestion: 'with' | 'without' | null;
 };
+
+const CHANNEL_OPTIONS: [string, string][] = [
+    ['', 'Todos'],
+    ['pix', 'PIX'],
+    ['card', 'Cartão de crédito'],
+    ['transfer', 'Transferência e boleto'],
+    ['other', 'Outros'],
+];
+
+const SUGGESTION_OPTIONS: [string, string][] = [
+    ['', 'Todas'],
+    ['with', 'Com sugestão'],
+    ['without', 'Sem sugestão'],
+];
 
 type Props = {
     filters: Filters;
@@ -105,6 +121,13 @@ export default function BankInbox({
     const suggested = transactions.data.filter(
         (transaction) => transaction.suggestion !== null,
     ).length;
+    const accountOptions: [string, string][] = [
+        ['', 'Todas'],
+        ...accounts.map((account): [string, string] => [
+            String(account.id),
+            shortBankName(account.name),
+        ]),
+    ];
     const hasFilters =
         filters.account !== null ||
         filters.channel !== null ||
@@ -152,49 +175,145 @@ export default function BankInbox({
                     </EmptyState>
                 ) : (
                     <>
-                        <nav
-                            aria-label="Situação"
-                            className="inline-flex w-fit flex-wrap rounded-lg bg-muted p-1 text-sm"
+                        <FilterPanel
+                            leading={
+                                <nav
+                                    aria-label="Situação"
+                                    className="inline-flex w-fit flex-wrap rounded-lg bg-muted p-1 text-sm"
+                                >
+                                    {(
+                                        [
+                                            [
+                                                'pending',
+                                                `Para catalogar (${counts.pending})`,
+                                            ],
+                                            ['catalogued', 'Catalogadas'],
+                                            ['ignored', 'Ignoradas'],
+                                            ['all', 'Todas'],
+                                        ] as const
+                                    ).map(([status, label]) => (
+                                        <button
+                                            key={status}
+                                            type="button"
+                                            onClick={() =>
+                                                apply({
+                                                    status,
+                                                    suggestion:
+                                                        status === 'pending'
+                                                            ? filters.suggestion
+                                                            : null,
+                                                })
+                                            }
+                                            aria-current={
+                                                filters.status === status
+                                                    ? 'page'
+                                                    : undefined
+                                            }
+                                            className={cn(
+                                                'rounded-md px-3 py-1.5 font-medium transition-colors',
+                                                filters.status === status
+                                                    ? 'bg-background shadow-sm'
+                                                    : 'text-muted-foreground hover:text-foreground',
+                                            )}
+                                        >
+                                            {label}
+                                        </button>
+                                    ))}
+                                </nav>
+                            }
+                            filters={[
+                                {
+                                    name: 'Conta',
+                                    value: optionLabel(
+                                        accountOptions,
+                                        filters.account,
+                                    ),
+                                    onRemove: () => apply({ account: null }),
+                                },
+                                {
+                                    name: 'Tipo',
+                                    value: optionLabel(
+                                        CHANNEL_OPTIONS,
+                                        filters.channel,
+                                    ),
+                                    onRemove: () => apply({ channel: null }),
+                                },
+                                {
+                                    name: 'Mês',
+                                    value:
+                                        filters.month &&
+                                        formatMonth(filters.month),
+                                    onRemove: () => apply({ month: null }),
+                                },
+                                {
+                                    name: 'Sugestão',
+                                    value: optionLabel(
+                                        SUGGESTION_OPTIONS,
+                                        filters.suggestion,
+                                    ),
+                                    onRemove: () => apply({ suggestion: null }),
+                                },
+                            ]}
+                            onClear={() =>
+                                apply({
+                                    account: null,
+                                    channel: null,
+                                    month: null,
+                                    suggestion: null,
+                                })
+                            }
                         >
-                            {(
-                                [
-                                    [
-                                        'pending',
-                                        `Para catalogar (${counts.pending})`,
-                                    ],
-                                    ['catalogued', 'Catalogadas'],
-                                    ['ignored', 'Ignoradas'],
-                                    ['all', 'Todas'],
-                                ] as const
-                            ).map(([status, label]) => (
-                                <button
-                                    key={status}
-                                    type="button"
-                                    onClick={() =>
+                            <FilterSelect
+                                id="filter-account"
+                                label="Conta"
+                                value={filters.account ?? ''}
+                                onChange={(value) =>
+                                    apply({
+                                        account: value ? Number(value) : null,
+                                    })
+                                }
+                                options={accountOptions}
+                            />
+                            <FilterSelect
+                                id="filter-channel"
+                                label="Tipo"
+                                value={filters.channel ?? ''}
+                                onChange={(value) =>
+                                    apply({
+                                        channel: (value ||
+                                            null) as Filters['channel'],
+                                    })
+                                }
+                                options={CHANNEL_OPTIONS}
+                            />
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="filter-month">Mês</Label>
+                                <Input
+                                    id="filter-month"
+                                    type="month"
+                                    value={filters.month ?? ''}
+                                    onChange={(event) =>
                                         apply({
-                                            status,
-                                            suggestion:
-                                                status === 'pending'
-                                                    ? filters.suggestion
-                                                    : null,
+                                            month: event.target.value || null,
                                         })
                                     }
-                                    aria-current={
-                                        filters.status === status
-                                            ? 'page'
-                                            : undefined
+                                />
+                            </div>
+                            {filters.status === 'pending' && (
+                                <FilterSelect
+                                    id="filter-suggestion"
+                                    label="Sugestão"
+                                    value={filters.suggestion ?? ''}
+                                    onChange={(value) =>
+                                        apply({
+                                            suggestion: (value ||
+                                                null) as Filters['suggestion'],
+                                        })
                                     }
-                                    className={cn(
-                                        'rounded-md px-3 py-1.5 font-medium transition-colors',
-                                        filters.status === status
-                                            ? 'bg-background shadow-sm'
-                                            : 'text-muted-foreground hover:text-foreground',
-                                    )}
-                                >
-                                    {label}
-                                </button>
-                            ))}
-                        </nav>
+                                    options={SUGGESTION_OPTIONS}
+                                />
+                            )}
+                        </FilterPanel>
 
                         {counts.removed > 0 && filters.status !== 'removed' && (
                             <Alert>
@@ -221,95 +340,6 @@ export default function BankInbox({
                                 </AlertDescription>
                             </Alert>
                         )}
-
-                        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-                            <FilterSelect
-                                id="filter-account"
-                                label="Conta"
-                                value={filters.account ?? ''}
-                                onChange={(value) =>
-                                    apply({
-                                        account: value ? Number(value) : null,
-                                    })
-                                }
-                                options={[
-                                    ['', 'Todas'],
-                                    ...accounts.map(
-                                        (account) =>
-                                            [
-                                                String(account.id),
-                                                account.name,
-                                            ] as [string, string],
-                                    ),
-                                ]}
-                            />
-                            <FilterSelect
-                                id="filter-channel"
-                                label="Tipo"
-                                value={filters.channel ?? ''}
-                                onChange={(value) =>
-                                    apply({
-                                        channel: (value ||
-                                            null) as Filters['channel'],
-                                    })
-                                }
-                                options={[
-                                    ['', 'Todos'],
-                                    ['pix', 'PIX'],
-                                    ['card', 'Cartão de crédito'],
-                                    ['transfer', 'Transferência e boleto'],
-                                    ['other', 'Outros'],
-                                ]}
-                            />
-                            <div className="grid gap-1.5">
-                                <Label htmlFor="filter-month">Mês</Label>
-                                <Input
-                                    id="filter-month"
-                                    type="month"
-                                    value={filters.month ?? ''}
-                                    onChange={(event) =>
-                                        apply({
-                                            month: event.target.value || null,
-                                        })
-                                    }
-                                />
-                            </div>
-                            {filters.status === 'pending' && (
-                                <FilterSelect
-                                    id="filter-suggestion"
-                                    label="Sugestão"
-                                    value={filters.suggestion ?? ''}
-                                    onChange={(value) =>
-                                        apply({
-                                            suggestion: (value ||
-                                                null) as Filters['suggestion'],
-                                        })
-                                    }
-                                    options={[
-                                        ['', 'Todas'],
-                                        ['with', 'Com sugestão'],
-                                        ['without', 'Sem sugestão'],
-                                    ]}
-                                />
-                            )}
-                            {hasFilters && (
-                                <div className="flex items-end">
-                                    <Button
-                                        variant="ghost"
-                                        onClick={() =>
-                                            apply({
-                                                account: null,
-                                                channel: null,
-                                                month: null,
-                                                suggestion: null,
-                                            })
-                                        }
-                                    >
-                                        Limpar filtros
-                                    </Button>
-                                </div>
-                            )}
-                        </div>
 
                         {transactions.data.length === 0 ? (
                             <EmptyState
@@ -375,6 +405,11 @@ export default function BankInbox({
             </div>
         </>
     );
+}
+
+/** "Nu Pagamentos S.A. - Instituição de Pagamento" is "Nu Pagamentos S.A.". */
+function shortBankName(name: string): string {
+    return name.split(' - ')[0];
 }
 
 /** Whether it can be picked: still in the inbox and worth something. */
@@ -472,7 +507,7 @@ function TransactionCard({
                                 variant="outline"
                                 title={transaction.account.name}
                             >
-                                {transaction.account.name.split(' - ')[0]}
+                                {shortBankName(transaction.account.name)}
                             </Badge>
                             {transaction.installment_number && (
                                 <Badge variant="outline">

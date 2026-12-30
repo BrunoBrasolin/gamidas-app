@@ -10,6 +10,7 @@ import {
 import { BalanceCard } from '@/components/finance/balance-card';
 import { ConfirmDialog } from '@/components/finance/confirm-dialog';
 import { EmptyState } from '@/components/finance/empty-state';
+import { FilterPanel } from '@/components/finance/filter-panel';
 import { FilterSelect } from '@/components/finance/filter-select';
 import { ExpenseFormDialog } from '@/components/finance/expense-form-dialog';
 import { ExpenseMenu } from '@/components/finance/expense-menu';
@@ -33,6 +34,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useQueryFilters } from '@/hooks/use-query-filters';
+import { optionLabel } from '@/lib/filters';
 import {
     formatDate,
     formatDateTime,
@@ -57,6 +59,21 @@ type Filters = {
     status: 'paid' | 'pending' | 'overdue' | 'awaiting_amount' | null;
     source: 'one_off' | 'fixed' | 'temporary' | null;
 };
+
+const STATUS_OPTIONS: [string, string][] = [
+    ['', 'Todas'],
+    ['pending', 'Pendentes'],
+    ['overdue', 'Vencidas'],
+    ['paid', 'Pagas'],
+    ['awaiting_amount', 'Valor a definir'],
+];
+
+const SOURCE_OPTIONS: [string, string][] = [
+    ['', 'Todas'],
+    ['fixed', 'Fixas recorrentes'],
+    ['temporary', 'Extras temporárias'],
+    ['one_off', 'Avulsas'],
+];
 
 type Props = {
     filters: Filters;
@@ -87,6 +104,13 @@ export default function ExpensesIndex({
     bankInboxCount,
 }: Props) {
     const apply = useQueryFilters(expenses.index().url, filters);
+    const creatorOptions: [string, string][] = [
+        ['', 'Todos'],
+        ...members.map((member): [string, string] => [
+            String(member.user_id),
+            member.first_name,
+        ]),
+    ];
     const hasFilters =
         filters.creator !== null ||
         filters.status !== null ||
@@ -128,7 +152,28 @@ export default function ExpensesIndex({
 
                 {balance && <BalanceCard balance={balance} />}
 
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <FilterPanel
+                    filters={[
+                        {
+                            name: 'Criado por',
+                            value: optionLabel(creatorOptions, filters.creator),
+                            onRemove: () => apply({ creator: null }),
+                        },
+                        {
+                            name: 'Situação',
+                            value: optionLabel(STATUS_OPTIONS, filters.status),
+                            onRemove: () => apply({ status: null }),
+                        },
+                        {
+                            name: 'Origem',
+                            value: optionLabel(SOURCE_OPTIONS, filters.source),
+                            onRemove: () => apply({ source: null }),
+                        },
+                    ]}
+                    onClear={() =>
+                        apply({ creator: null, status: null, source: null })
+                    }
+                >
                     <FilterSelect
                         id="filter-creator"
                         label="Criado por"
@@ -136,16 +181,7 @@ export default function ExpensesIndex({
                         onChange={(value) =>
                             apply({ creator: value ? Number(value) : null })
                         }
-                        options={[
-                            ['', 'Todos'],
-                            ...members.map(
-                                (member) =>
-                                    [
-                                        String(member.user_id),
-                                        member.first_name,
-                                    ] as [string, string],
-                            ),
-                        ]}
+                        options={creatorOptions}
                     />
                     <FilterSelect
                         id="filter-status"
@@ -156,13 +192,7 @@ export default function ExpensesIndex({
                                 status: (value || null) as Filters['status'],
                             })
                         }
-                        options={[
-                            ['', 'Todas'],
-                            ['pending', 'Pendentes'],
-                            ['overdue', 'Vencidas'],
-                            ['paid', 'Pagas'],
-                            ['awaiting_amount', 'Valor a definir'],
-                        ]}
+                        options={STATUS_OPTIONS}
                     />
                     <FilterSelect
                         id="filter-source"
@@ -173,30 +203,9 @@ export default function ExpensesIndex({
                                 source: (value || null) as Filters['source'],
                             })
                         }
-                        options={[
-                            ['', 'Todas'],
-                            ['fixed', 'Fixas recorrentes'],
-                            ['temporary', 'Extras temporárias'],
-                            ['one_off', 'Avulsas'],
-                        ]}
+                        options={SOURCE_OPTIONS}
                     />
-                    {hasFilters && (
-                        <div className="flex items-end">
-                            <Button
-                                variant="ghost"
-                                onClick={() =>
-                                    apply({
-                                        creator: null,
-                                        status: null,
-                                        source: null,
-                                    })
-                                }
-                            >
-                                Limpar filtros
-                            </Button>
-                        </div>
-                    )}
-                </div>
+                </FilterPanel>
 
                 {occurrences.data.length === 0 ? (
                     <EmptyState

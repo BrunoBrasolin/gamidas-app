@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { CatalogDialog } from '@/components/bank/catalog-dialog';
-import { OffsetBar } from '@/components/bank/offset-bar';
+import { SelectionBar } from '@/components/bank/selection-bar';
 import { ConfirmDialog } from '@/components/finance/confirm-dialog';
 import { EmptyState } from '@/components/finance/empty-state';
 import { FilterSelect } from '@/components/finance/filter-select';
@@ -79,7 +79,7 @@ export default function BankInbox({
     hasConnections,
 }: Props) {
     const apply = useQueryFilters(bank.inbox.url(), filters);
-    // Picked to cancel out together; kept across filters and pages.
+    // Picked to be catalogued or cancelled out together; kept across filters and pages.
     const [selected, setSelected] = useState<BankTransaction[]>([]);
     const toggle = (transaction: BankTransaction) =>
         setSelected((current) =>
@@ -87,6 +87,21 @@ export default function BankInbox({
                 ? current.filter((other) => other.id !== transaction.id)
                 : [...current, transaction],
         );
+    const selectable = transactions.data.filter(isSelectable);
+    const selectedHere = selectable.filter((transaction) =>
+        selected.some((other) => other.id === transaction.id),
+    ).length;
+    // Adds or removes this page's transactions, keeping the other pages'.
+    const togglePage = (checked: boolean) =>
+        setSelected((current) => [
+            ...current.filter(
+                (other) =>
+                    !selectable.some(
+                        (transaction) => transaction.id === other.id,
+                    ),
+            ),
+            ...(checked ? selectable : []),
+        ]);
     const suggested = transactions.data.filter(
         (transaction) => transaction.suggestion !== null,
     ).length;
@@ -102,7 +117,7 @@ export default function BankInbox({
             <div className="flex flex-1 flex-col gap-6 p-4">
                 <PageHeader
                     title="Caixa de entrada"
-                    description="Diga o que é cada transação do banco. Marque as que se anulam para compensar juntas."
+                    description="Diga o que é cada transação do banco. Marque várias para ignorar, lançar como pessoais ou compensar juntas."
                 >
                     {filters.status === 'pending' && counts.pending > 0 && (
                         <CatalogOldDialog />
@@ -312,6 +327,31 @@ export default function BankInbox({
                             />
                         ) : (
                             <div className="space-y-3">
+                                {selectable.length > 1 && (
+                                    <div className="flex items-center gap-3 px-4">
+                                        <Checkbox
+                                            id="select-page"
+                                            checked={
+                                                selectedHere ===
+                                                selectable.length
+                                                    ? true
+                                                    : selectedHere > 0
+                                                      ? 'indeterminate'
+                                                      : false
+                                            }
+                                            onCheckedChange={(checked) =>
+                                                togglePage(checked === true)
+                                            }
+                                        />
+                                        <Label
+                                            htmlFor="select-page"
+                                            className="font-normal text-muted-foreground"
+                                        >
+                                            Marcar todas desta página (
+                                            {selectable.length})
+                                        </Label>
+                                    </div>
+                                )}
                                 {transactions.data.map((transaction) => (
                                     <TransactionCard
                                         key={transaction.id}
@@ -326,7 +366,7 @@ export default function BankInbox({
                                 <Pagination page={transactions} preserveState />
                             </div>
                         )}
-                        <OffsetBar
+                        <SelectionBar
                             selected={selected}
                             onClear={() => setSelected([])}
                         />
@@ -334,6 +374,15 @@ export default function BankInbox({
                 )}
             </div>
         </>
+    );
+}
+
+/** Whether it can be picked: still in the inbox and worth something. */
+function isSelectable(transaction: BankTransaction): boolean {
+    return (
+        transaction.review_status === 'pending' &&
+        !transaction.removed &&
+        transaction.amount_cents > 0
     );
 }
 
@@ -362,8 +411,6 @@ function TransactionCard({
 }) {
     const outgoing = transaction.direction === 'out';
     const pending = transaction.review_status === 'pending';
-    const selectable =
-        pending && !transaction.removed && transaction.amount_cents > 0;
     const description = transaction.counterparty_name
         ? shortDescription(transaction)
         : '';
@@ -385,11 +432,11 @@ function TransactionCard({
                         inline && 'sm:row-span-2',
                     )}
                 >
-                    {selectable && (
+                    {isSelectable(transaction) && (
                         <Checkbox
                             checked={selected}
                             onCheckedChange={onToggle}
-                            aria-label={`Selecionar ${transaction.display_name}, ${formatMoney(transaction.amount_cents)}, para compensar`}
+                            aria-label={`Selecionar ${transaction.display_name}, ${formatMoney(transaction.amount_cents)}`}
                             className="mt-2.5"
                         />
                     )}
@@ -471,7 +518,7 @@ function TransactionCard({
                 </div>
 
                 {pending ? (
-                    // One picked to cancel out is not catalogued on its own;
+                    // One picked with others is not catalogued on its own;
                     // the space stays, so the list does not jump.
                     <div
                         className={cn(

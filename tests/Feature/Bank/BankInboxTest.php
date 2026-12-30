@@ -373,6 +373,91 @@ class BankInboxTest extends TestCase
         $this->assertTrue($other->fresh()->isPending());
     }
 
+    public function test_picked_transactions_are_ignored_at_once_without_learning_a_rule(): void
+    {
+        $first = $this->pix();
+        $second = $this->createBankTransaction($this->card, ['description' => 'Livraria']);
+        $left = $this->pix(date: '2026-11-06');
+
+        $this->actingAs($this->bruno)
+            ->post(route('bank.inbox.catalog-selected'), ['action' => 'ignore', 'transaction_ids' => [$first->id, $second->id]])
+            ->assertSessionHasNoErrors();
+
+        foreach ([$first, $second] as $transaction) {
+            $this->assertSame(BankReviewStatus::Ignored, $transaction->fresh()->review_status);
+            $this->assertDatabaseHas('audit_logs', ['action' => 'bank.ignored', 'auditable_id' => $transaction->id, 'user_id' => $this->bruno->id]);
+        }
+        $this->assertTrue($left->fresh()->isPending());
+        $this->assertSame(0, BankRule::query()->count());
+        $this->assertSame(0, PersonalTransaction::query()->count());
+    }
+
+    public function test_picked_transactions_become_personal_expenses_or_income_by_direction(): void
+    {
+        $purchase = $this->createBankTransaction($this->card, ['description' => 'Livraria', 'amount' => 59.9]);
+        $salary = $this->createBankTransaction($this->checking, ['description' => 'Salário Empresa', 'amount' => 8000, 'type' => 'CREDIT']);
+
+        $this->actingAs($this->bruno)
+            ->post(route('bank.inbox.catalog-selected'), ['action' => 'personal', 'transaction_ids' => [$salary->id, $purchase->id]])
+            ->assertSessionHasNoErrors();
+
+        $entries = PersonalTransaction::query()->where('user_id', $this->bruno->id)->orderBy('id')->get();
+        $this->assertSame([TransactionType::Expense, TransactionType::Income], $entries->pluck('type')->all());
+        $this->assertSame([5990, 800000], $entries->pluck('amount_cents')->all());
+        $this->assertSame(['Livraria', 'Salário Empresa'], $entries->pluck('title')->all());
+        $this->assertSame($entries[0]->id, $purchase->fresh()->personal_transaction_id);
+        $this->assertSame(0, BankRule::query()->count());
+    }
+
+    public function test_picked_transactions_are_all_catalogued_or_none(): void
+    {
+        $mine = $this->pix();
+        $ignored = $this->pix(date: '2026-11-06');
+        $this->actingAs($this->bruno)->post(route('bank.transactions.catalog', $ignored), ['action' => 'ignore', 'remember' => '0']);
+        $removed = $this->pix(date: '2026-11-07');
+        $removed->update(['removed_at' => now()]);
+        $empty = $this->pix(amount: 0, date: '2026-11-08');
+
+        foreach ([$ignored, $removed] as $unavailable) {
+            $this->actingAs($this->bruno)
+                ->post(route('bank.inbox.catalog-selected'), ['action' => 'personal', 'transaction_ids' => [$mine->id, $unavailable->id]])
+                ->assertSessionHasErrors('transaction_ids');
+        }
+
+        // The last one fails after the first was already recorded.
+        $this->actingAs($this->bruno)
+            ->post(route('bank.inbox.catalog-selected'), ['action' => 'personal', 'transaction_ids' => [$mine->id, $empty->id]])
+            ->assertSessionHasErrors('action');
+
+        $this->assertTrue($mine->fresh()->isPending());
+        $this->assertSame(0, PersonalTransaction::query()->count());
+    }
+
+    public function test_other_members_transactions_cannot_be_picked(): void
+    {
+        $transaction = $this->pix();
+
+        $this->actingAs($this->leticia)
+            ->post(route('bank.inbox.catalog-selected'), ['action' => 'ignore', 'transaction_ids' => [$transaction->id]])
+            ->assertSessionHasErrors('transaction_ids');
+
+        $this->assertTrue($transaction->fresh()->isPending());
+    }
+
+    public function test_picked_transactions_are_only_ignored_or_personal(): void
+    {
+        $transaction = $this->pix();
+
+        $this->actingAs($this->bruno)
+            ->post(route('bank.inbox.catalog-selected'), ['action' => 'household', 'transaction_ids' => [$transaction->id]])
+            ->assertSessionHasErrors('action');
+        $this->actingAs($this->bruno)
+            ->post(route('bank.inbox.catalog-selected'), ['action' => 'ignore', 'transaction_ids' => []])
+            ->assertSessionHasErrors('transaction_ids');
+
+        $this->assertTrue($transaction->fresh()->isPending());
+    }
+
     public function test_catalog_old_clears_what_counts_before_the_month(): void
     {
         BankRule::create(['user_id' => $this->bruno->id, 'pattern' => 'fulano de tal', 'label' => 'Fulano de Tal', 'action' => BankRuleAction::Personal, 'title' => 'Aluguel do Fulano']);

@@ -146,6 +146,7 @@ Route::middleware(['auth', 'verified', 'household'])->group(function () {
 
             Route::post('inbox/confirm-all', [BankInboxController::class, 'confirmAll'])->name('inbox.confirm-all');
             Route::post('inbox/offset', [BankInboxController::class, 'offset'])->name('inbox.offset');
+            Route::post('inbox/catalog-selected', [BankInboxController::class, 'catalogSelected'])->name('inbox.catalog-selected');
             Route::post('inbox/catalog-old', [BankInboxController::class, 'catalogOld'])->name('inbox.catalog-old');
             Route::post('transactions/{transaction}/catalog', [BankInboxController::class, 'catalog'])->name('transactions.catalog');
             Route::post('transactions/{transaction}/confirm', [BankInboxController::class, 'confirm'])->name('transactions.confirm');

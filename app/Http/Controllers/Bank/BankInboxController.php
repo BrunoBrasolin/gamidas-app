@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Presenters\BankPresenter;
 use App\Http\Requests\Bank\CatalogBankTransactionRequest;
 use App\Http\Requests\Bank\CatalogOldBankTransactionsRequest;
+use App\Http\Requests\Bank\CatalogSelectedBankTransactionsRequest;
 use App\Http\Requests\Bank\OffsetBankTransactionsRequest;
 use App\Models\BankAccount;
 use App\Models\BankTransaction;
@@ -157,6 +158,25 @@ class BankInboxController extends Controller
         $offsets->cancelOut($ids, $user->id, $user);
 
         $this->toast(count($ids).' transações compensadas: uma anula a outra e nada vira despesa.');
+
+        return back();
+    }
+
+    /**
+     * Ignore the transactions picked in the inbox, or record them as personal.
+     */
+    public function catalogSelected(CatalogSelectedBankTransactionsRequest $request, BankCatalogService $catalog): RedirectResponse
+    {
+        $ids = $request->transactionIds();
+        $ignore = $request->ignores();
+
+        $catalog->catalogSelected($ids, $this->user($request), $ignore);
+
+        $one = count($ids) === 1;
+        $this->toast(match (true) {
+            $ignore => $one ? 'Transação ignorada.' : count($ids).' transações ignoradas.',
+            default => $one ? 'Transação lançada em Finanças pessoais.' : count($ids).' transações lançadas em Finanças pessoais.',
+        });
 
         return back();
     }

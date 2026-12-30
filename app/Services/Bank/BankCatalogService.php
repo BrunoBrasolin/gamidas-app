@@ -83,6 +83,11 @@ final class BankCatalogService
      */
     public const OLD_BATCH_LIMIT = 300;
 
+    /**
+     * How many transactions picked in the inbox are catalogued at once.
+     */
+    public const SELECTED_LIMIT = 200;
+
     public function __construct(
         private readonly ExpenseService $expenses,
         private readonly PaymentService $payments,
@@ -298,6 +303,43 @@ final class BankCatalogService
         }
 
         return $count;
+    }
+
+    /**
+     * Ignore the transactions picked in the inbox, or record each one in the
+     * personal ledger under its own name: money out is a personal expense and
+     * money in is income. All or nothing, and no rule is learned.
+     *
+     * @param  list<int>  $ids
+     */
+    public function catalogSelected(array $ids, User $actor, bool $ignore): void
+    {
+        $ids = array_values(array_unique($ids));
+
+        DB::transaction(function () use ($ids, $actor, $ignore) {
+            $transactions = BankTransaction::query()
+                ->where('user_id', $actor->id)
+                ->whereKey($ids)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $available = $transactions->filter(fn (BankTransaction $transaction) => $transaction->isPending() && $transaction->removed_at === null);
+
+            if ($available->count() !== count($ids)) {
+                throw ValidationException::withMessages(['transaction_ids' => 'Alguma transação escolhida não está mais na caixa de entrada. Recarregue a página e escolha de novo.']);
+            }
+
+            foreach ($available as $transaction) {
+                $action = match (true) {
+                    $ignore => 'ignore',
+                    $transaction->isOutgoing() => 'personal',
+                    default => 'income',
+                };
+
+                $this->catalog($transaction, $actor, new CatalogChoice($action, remember: false));
+            }
+        });
     }
 
     /**

@@ -44,7 +44,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $ignore_reason
  * @property int|null $expense_occurrence_id
  * @property int|null $personal_transaction_id
- * @property int|null $offset_transaction_id The transaction this one cancels out (both sides point at each other).
+ * @property int|null $offset_transaction_id The transaction this one cancels out: both sides of a pair point at each other; in a larger group they point at its hub (see offsetOthers()).
  * @property CarbonImmutable|null $reviewed_at
  * @property CarbonImmutable|null $removed_at
  * @property CarbonImmutable|null $created_at
@@ -55,6 +55,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read PersonalTransaction|null $personalTransaction
  * @property-read BankBill|null $bill
  * @property-read BankTransaction|null $offsetTransaction
+ * @property-read Collection<int, BankTransaction> $offsetBy
  * @property-read Collection<int, BankSettlementItem> $settlementItems
  * @property-read Collection<int, BankSplitItem> $splitItems
  */
@@ -194,6 +195,39 @@ class BankTransaction extends Model
     public function offsetTransaction(): BelongsTo
     {
         return $this->belongsTo(BankTransaction::class, 'offset_transaction_id');
+    }
+
+    /**
+     * The transactions that point at this one as cancelled out.
+     *
+     * @return HasMany<BankTransaction, $this>
+     */
+    public function offsetBy(): HasMany
+    {
+        return $this->hasMany(BankTransaction::class, 'offset_transaction_id');
+    }
+
+    /**
+     * Every other transaction this one cancels out with: the other side of a
+     * pair, or the rest of the group, found through the hub they point at.
+     *
+     * @return list<BankTransaction>
+     */
+    public function offsetOthers(): array
+    {
+        $target = $this->offsetTransaction;
+
+        if ($target === null) {
+            return [];
+        }
+
+        return array_values(collect([$target])
+            ->concat($this->offsetBy)
+            ->concat($target->offsetBy)
+            ->unique('id')
+            ->reject(fn (BankTransaction $other) => $other->id === $this->id)
+            ->sortBy('id')
+            ->all());
     }
 
     /**

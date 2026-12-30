@@ -279,7 +279,7 @@ class BankSettlementTest extends TestCase
             ->get(route('bank.inbox'))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('settleable', 3)
-                ->where('settleable.0.settled_by_partner', true)
+                ->where('settleable.0.already_settled', true)
                 ->where('transactions.data.0.settlement_ids', $this->ids($bills)));
 
         $this->actingAs($this->leticia)

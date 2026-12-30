@@ -12,6 +12,7 @@ use App\Http\Controllers\Decisions\DecisionItemController;
 use App\Http\Controllers\Finance\DashboardController;
 use App\Http\Controllers\Finance\ExpensePaymentController;
 use App\Http\Controllers\Finance\HouseholdExpenseController;
+use App\Http\Controllers\Finance\HouseholdSettlementController;
 use App\Http\Controllers\Finance\InvestmentController;
 use App\Http\Controllers\Finance\PersonalFinanceController;
 use App\Http\Controllers\Finance\PersonalTransactionController;
@@ -100,6 +101,8 @@ Route::middleware(['auth', 'verified', 'household'])->group(function () {
     Route::middleware('throttle:finance-writes')->group(function () {
         Route::post('expenses', [HouseholdExpenseController::class, 'store'])->name('expenses.store');
         Route::post('expenses/pay-all', [HouseholdExpenseController::class, 'payAll'])->name('expenses.pay-all');
+        Route::post('expenses/settlements', [HouseholdSettlementController::class, 'store'])->name('expenses.settlements.store');
+        Route::delete('expenses/settlements/{settlement}', [HouseholdSettlementController::class, 'destroy'])->name('expenses.settlements.destroy');
         Route::put('expenses/{occurrence}', [HouseholdExpenseController::class, 'update'])->name('expenses.update');
         Route::delete('expenses/{occurrence}', [HouseholdExpenseController::class, 'destroy'])->name('expenses.destroy');
         Route::post('expenses/{occurrence}/move-to-personal', [HouseholdExpenseController::class, 'moveToPersonal'])->name('expenses.move-to-personal');
@@ -142,6 +145,7 @@ Route::middleware(['auth', 'verified', 'household'])->group(function () {
             Route::delete('connections/{connection}', [BankConnectionController::class, 'destroy'])->name('connections.destroy');
 
             Route::post('inbox/confirm-all', [BankInboxController::class, 'confirmAll'])->name('inbox.confirm-all');
+            Route::post('inbox/offset', [BankInboxController::class, 'offset'])->name('inbox.offset');
             Route::post('inbox/catalog-old', [BankInboxController::class, 'catalogOld'])->name('inbox.catalog-old');
             Route::post('transactions/{transaction}/catalog', [BankInboxController::class, 'catalog'])->name('transactions.catalog');
             Route::post('transactions/{transaction}/confirm', [BankInboxController::class, 'confirm'])->name('transactions.confirm');

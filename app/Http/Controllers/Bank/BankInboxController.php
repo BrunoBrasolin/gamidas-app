@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Presenters\BankPresenter;
 use App\Http\Requests\Bank\CatalogBankTransactionRequest;
 use App\Http\Requests\Bank\CatalogOldBankTransactionsRequest;
+use App\Http\Requests\Bank\OffsetBankTransactionsRequest;
 use App\Models\BankAccount;
 use App\Models\BankTransaction;
 use App\Services\Bank\BankCatalogService;
@@ -47,7 +48,7 @@ class BankInboxController extends Controller
         }
 
         $transactions = $query
-            ->with(['account', 'bill', 'expenseOccurrence', 'personalTransaction', 'offsetTransaction', 'settlementItems.occurrence:id,title,billing_month,status', 'splitItems.occurrence', 'splitItems.personalTransaction'])
+            ->with(['account', 'bill', 'expenseOccurrence', 'personalTransaction', 'offsetTransaction.offsetBy', 'offsetBy', 'settlementItems.occurrence:id,title,billing_month,status', 'splitItems.occurrence', 'splitItems.personalTransaction'])
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->paginate(50)
@@ -140,6 +141,22 @@ class BankInboxController extends Controller
         $catalog->confirmSuggestion($transaction, $this->user($request));
 
         $this->toast('Sugestão confirmada.');
+
+        return back();
+    }
+
+    /**
+     * Cancel out the transactions picked in the inbox: one that came in and
+     * the two that went out and add up to it.
+     */
+    public function offset(OffsetBankTransactionsRequest $request, BankOffsetService $offsets): RedirectResponse
+    {
+        $user = $this->user($request);
+        $ids = $request->transactionIds();
+
+        $offsets->cancelOut($ids, $user->id, $user);
+
+        $this->toast(count($ids).' transações compensadas: uma anula a outra e nada vira despesa.');
 
         return back();
     }

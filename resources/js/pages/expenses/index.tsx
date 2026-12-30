@@ -10,6 +10,7 @@ import {
     Trash2,
     Wallet,
 } from 'lucide-react';
+import { BalanceCard } from '@/components/finance/balance-card';
 import { ConfirmDialog } from '@/components/finance/confirm-dialog';
 import { EmptyState } from '@/components/finance/empty-state';
 import { FilterSelect } from '@/components/finance/filter-select';
@@ -22,7 +23,6 @@ import { PageHeader } from '@/components/finance/page-header';
 import { Pagination } from '@/components/finance/pagination';
 import { PaymentActions } from '@/components/finance/payment-actions';
 import { StatusBadge } from '@/components/finance/status-badge';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -46,6 +46,7 @@ import { cn } from '@/lib/utils';
 import bank from '@/routes/bank';
 import expenses from '@/routes/expenses';
 import type {
+    HouseholdBalance,
     HouseholdMonthSummary,
     Member,
     Occurrence,
@@ -73,6 +74,8 @@ type Props = {
         payable_total_cents: number;
     };
     summary: HouseholdMonthSummary;
+    /** Null unless the household has exactly two members. */
+    balance: HouseholdBalance | null;
     members: Member[];
     bankInboxCount: number;
 };
@@ -81,6 +84,7 @@ export default function ExpensesIndex({
     filters,
     occurrences,
     totals,
+    balance,
     members,
     bankInboxCount,
 }: Props) {
@@ -122,31 +126,9 @@ export default function ExpensesIndex({
                     />
                 </PageHeader>
 
-                {bankInboxCount > 0 && (
-                    <Alert>
-                        <Landmark />
-                        <AlertTitle>
-                            {bankInboxCount === 1
-                                ? '1 transação do seu banco para catalogar'
-                                : `${bankInboxCount} transações do seu banco para catalogar`}
-                        </AlertTitle>
-                        <AlertDescription>
-                            <p>
-                                Compras no cartão, PIX e transferências viram
-                                despesas da casa ou pessoais na{' '}
-                                <Link
-                                    href={bank.inbox()}
-                                    className="font-medium underline underline-offset-4"
-                                >
-                                    caixa de entrada
-                                </Link>
-                                . Cadastre à mão só o que não passa pelo banco.
-                            </p>
-                        </AlertDescription>
-                    </Alert>
-                )}
-
                 <ExpenseTabs current="month" month={filters.month} />
+
+                {balance && <BalanceCard balance={balance} />}
 
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <FilterSelect
@@ -217,14 +199,6 @@ export default function ExpensesIndex({
                         </div>
                     )}
                 </div>
-
-                <p className="text-xs text-muted-foreground">
-                    <strong>Total</strong> é o valor da conta;{' '}
-                    <strong>Parte de cada um</strong> é a responsabilidade
-                    proporcional ao salário; <strong>Pagamento</strong> mostra
-                    quem confirmou — sempre o membro que não cadastrou a
-                    despesa.
-                </p>
 
                 {occurrences.data.length === 0 ? (
                     <EmptyState
@@ -362,10 +336,12 @@ export default function ExpensesIndex({
                                                 </TableCell>
                                             ))}
                                             <TableCell colSpan={3}>
-                                                <PayAllButton
-                                                    filters={filters}
-                                                    totals={totals}
-                                                />
+                                                {!balance && (
+                                                    <PayAllButton
+                                                        filters={filters}
+                                                        totals={totals}
+                                                    />
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     </TableFooter>
@@ -467,11 +443,13 @@ export default function ExpensesIndex({
                                             />
                                         </span>
                                     </div>
-                                    <PayAllButton
-                                        filters={filters}
-                                        totals={totals}
-                                        className="w-full"
-                                    />
+                                    {!balance && (
+                                        <PayAllButton
+                                            filters={filters}
+                                            totals={totals}
+                                            className="w-full"
+                                        />
+                                    )}
                                 </CardContent>
                             </Card>
                         </div>
@@ -500,6 +478,7 @@ function Amount({ occurrence }: { occurrence: Occurrence }) {
  * Marks every pending expense of the month (within the filters on screen)
  * as paid at once. Only the expenses the user may confirm are included: the
  * server skips household expenses they created and months without amount.
+ * With exactly two members the balance and its settlement take its place.
  */
 function PayAllButton({
     filters,
@@ -587,7 +566,11 @@ function ExpenseTitle({ occurrence }: { occurrence: Occurrence }) {
                 {occurrence.settlement_proof && (
                     <Badge
                         variant="outline"
-                        title={`Paga no acerto da casa: ${occurrence.settlement_proof.channel} de ${formatMoney(occurrence.settlement_proof.amount_cents)} em ${formatDate(occurrence.settlement_proof.date)}, no banco de ${occurrence.settlement_proof.member}`}
+                        title={
+                            occurrence.settlement_proof.member === null
+                                ? `Paga no acerto do mês, de ${formatMoney(occurrence.settlement_proof.amount_cents)}, em ${formatDate(occurrence.settlement_proof.date)}`
+                                : `Paga no acerto da casa: ${occurrence.settlement_proof.channel} de ${formatMoney(occurrence.settlement_proof.amount_cents)} em ${formatDate(occurrence.settlement_proof.date)}, no banco de ${occurrence.settlement_proof.member}`
+                        }
                         className="border-emerald-500/60 text-emerald-700 dark:text-emerald-400"
                     >
                         <HandCoins className="size-3" />

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { CatalogDialog } from '@/components/bank/catalog-dialog';
+import { OffsetBar } from '@/components/bank/offset-bar';
 import { ConfirmDialog } from '@/components/finance/confirm-dialog';
 import { EmptyState } from '@/components/finance/empty-state';
 import { FilterSelect } from '@/components/finance/filter-select';
@@ -23,6 +24,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogClose,
@@ -77,6 +79,14 @@ export default function BankInbox({
     hasConnections,
 }: Props) {
     const apply = useQueryFilters(bank.inbox.url(), filters);
+    // Picked to cancel out together; kept across filters and pages.
+    const [selected, setSelected] = useState<BankTransaction[]>([]);
+    const toggle = (transaction: BankTransaction) =>
+        setSelected((current) =>
+            current.some((other) => other.id === transaction.id)
+                ? current.filter((other) => other.id !== transaction.id)
+                : [...current, transaction],
+        );
     const suggested = transactions.data.filter(
         (transaction) => transaction.suggestion !== null,
     ).length;
@@ -92,7 +102,7 @@ export default function BankInbox({
             <div className="flex flex-1 flex-col gap-6 p-4">
                 <PageHeader
                     title="Caixa de entrada"
-                    description="Transações dos seus bancos para catalogar: despesa da casa, pessoal, receita, investimento — ou ignorar. O que você decide vira regra para as próximas."
+                    description="Diga o que é cada transação do banco. Marque as que se anulam para compensar juntas."
                 >
                     {filters.status === 'pending' && counts.pending > 0 && (
                         <CatalogOldDialog />
@@ -306,11 +316,20 @@ export default function BankInbox({
                                     <TransactionCard
                                         key={transaction.id}
                                         transaction={transaction}
+                                        selected={selected.some(
+                                            (other) =>
+                                                other.id === transaction.id,
+                                        )}
+                                        onToggle={() => toggle(transaction)}
                                     />
                                 ))}
-                                <Pagination page={transactions} />
+                                <Pagination page={transactions} preserveState />
                             </div>
                         )}
+                        <OffsetBar
+                            selected={selected}
+                            onClear={() => setSelected([])}
+                        />
                     </>
                 )}
             </div>
@@ -318,94 +337,155 @@ export default function BankInbox({
     );
 }
 
-function TransactionCard({ transaction }: { transaction: BankTransaction }) {
+/**
+ * The bank's description without the counterparty, already shown as the name:
+ * "Transferência Recebida|FULANO" becomes "Transferência Recebida".
+ */
+function shortDescription(transaction: BankTransaction): string {
+    const name = transaction.counterparty_name?.toLowerCase();
+
+    return transaction.description
+        .split('|')
+        .map((part) => part.trim())
+        .filter((part) => part !== '' && part.toLowerCase() !== name)
+        .join(' · ');
+}
+
+function TransactionCard({
+    transaction,
+    selected,
+    onToggle,
+}: {
+    transaction: BankTransaction;
+    selected: boolean;
+    onToggle: () => void;
+}) {
     const outgoing = transaction.direction === 'out';
+    const pending = transaction.review_status === 'pending';
+    const selectable =
+        pending && !transaction.removed && transaction.amount_cents > 0;
+    const description = transaction.counterparty_name
+        ? shortDescription(transaction)
+        : '';
+    // Without a suggestion the actions fit beside the text, under the value.
+    const inline = pending && !transaction.suggestion;
 
     return (
         <Card
-            className={cn('py-4', transaction.removed && 'border-amber-500/60')}
+            className={cn(
+                'py-4',
+                transaction.removed && 'border-amber-500/60',
+                selected && 'border-primary',
+            )}
         >
-            <CardContent className="space-y-3 px-4">
-                <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-start gap-3">
-                        <span
-                            className={cn(
-                                'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full',
-                                outgoing
-                                    ? 'bg-red-500/10 text-red-600 dark:text-red-400'
-                                    : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-                            )}
-                            aria-hidden
-                        >
-                            {outgoing ? (
-                                <ArrowUpRight className="size-4" />
-                            ) : (
-                                <ArrowDownLeft className="size-4" />
-                            )}
-                        </span>
-                        <div className="min-w-0">
-                            <div className="font-medium break-words">
-                                {transaction.display_name}
-                            </div>
-                            {transaction.counterparty_name && (
-                                <div className="truncate text-xs text-muted-foreground">
-                                    {transaction.description}
-                                </div>
-                            )}
-                            <div className="mt-1 flex flex-wrap gap-1">
-                                <Badge variant="outline">
-                                    {transaction.channel_label}
-                                </Badge>
-                                <Badge variant="outline">
-                                    {transaction.account.name}
-                                </Badge>
-                                {transaction.installment_number && (
-                                    <Badge variant="outline">
-                                        Parcela {transaction.installment_number}
-                                        /{transaction.installment_count}
-                                    </Badge>
-                                )}
-                                {transaction.pending_at_bank && (
-                                    <Badge variant="secondary">
-                                        Fatura aberta
-                                    </Badge>
-                                )}
-                                {transaction.counterparty_document && (
-                                    <Badge variant="outline">
-                                        {transaction.counterparty_document}
-                                    </Badge>
-                                )}
-                                {transaction.removed && (
-                                    <Badge
-                                        variant="outline"
-                                        className="border-amber-500/60 text-amber-700 dark:text-amber-400"
-                                    >
-                                        Removida pelo banco
-                                    </Badge>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                    <div className="shrink-0 text-right">
-                        <Money
-                            cents={
-                                outgoing
-                                    ? -transaction.amount_cents
-                                    : transaction.amount_cents
-                            }
-                            signed
-                            className="font-semibold"
+            <CardContent className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-4">
+                <div
+                    className={cn(
+                        'flex min-w-0 items-start gap-3',
+                        inline && 'sm:row-span-2',
+                    )}
+                >
+                    {selectable && (
+                        <Checkbox
+                            checked={selected}
+                            onCheckedChange={onToggle}
+                            aria-label={`Selecionar ${transaction.display_name}, ${formatMoney(transaction.amount_cents)}, para compensar`}
+                            className="mt-2.5"
                         />
-                        <div className="text-xs text-muted-foreground">
-                            {formatDate(transaction.date)}
+                    )}
+                    <span
+                        className={cn(
+                            'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full',
+                            outgoing
+                                ? 'bg-red-500/10 text-red-600 dark:text-red-400'
+                                : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+                        )}
+                        aria-hidden
+                    >
+                        {outgoing ? (
+                            <ArrowUpRight className="size-4" />
+                        ) : (
+                            <ArrowDownLeft className="size-4" />
+                        )}
+                    </span>
+                    <div className="min-w-0">
+                        <div className="font-medium break-words">
+                            {transaction.display_name}
                         </div>
+                        {description && (
+                            <div className="truncate text-xs text-muted-foreground">
+                                {description}
+                            </div>
+                        )}
+                        <div className="mt-1 flex flex-wrap gap-1">
+                            <Badge variant="outline">
+                                {transaction.channel_label}
+                            </Badge>
+                            <Badge
+                                variant="outline"
+                                title={transaction.account.name}
+                            >
+                                {transaction.account.name.split(' - ')[0]}
+                            </Badge>
+                            {transaction.installment_number && (
+                                <Badge variant="outline">
+                                    Parcela {transaction.installment_number}/
+                                    {transaction.installment_count}
+                                </Badge>
+                            )}
+                            {transaction.pending_at_bank && (
+                                <Badge variant="secondary">Fatura aberta</Badge>
+                            )}
+                            {transaction.removed && (
+                                <Badge
+                                    variant="outline"
+                                    className="border-amber-500/60 text-amber-700 dark:text-amber-400"
+                                >
+                                    Removida pelo banco
+                                </Badge>
+                            )}
+                        </div>
+                        {inline &&
+                            transaction.account.type === 'CREDIT' &&
+                            transaction.reference_date !== transaction.date && (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                    Entra na fatura que vence em{' '}
+                                    {formatDate(transaction.reference_date)}.
+                                </p>
+                            )}
+                    </div>
+                </div>
+                <div className="text-right">
+                    <Money
+                        cents={
+                            outgoing
+                                ? -transaction.amount_cents
+                                : transaction.amount_cents
+                        }
+                        signed
+                        className="font-semibold"
+                    />
+                    <div className="text-xs text-muted-foreground">
+                        {formatDate(transaction.date)}
                     </div>
                 </div>
 
-                {transaction.review_status === 'pending' ? (
-                    <PendingActions transaction={transaction} />
+                {pending ? (
+                    // One picked to cancel out is not catalogued on its own;
+                    // the space stays, so the list does not jump.
+                    <div
+                        className={cn(
+                            'col-span-2',
+                            inline && 'sm:col-span-1',
+                            selected && 'invisible',
+                        )}
+                    >
+                        <PendingActions transaction={transaction} />
+                    </div>
                 ) : (
-                    <ReviewedRow transaction={transaction} />
+                    <div className="col-span-2">
+                        <ReviewedRow transaction={transaction} />
+                    </div>
                 )}
             </CardContent>
         </Card>
@@ -446,7 +526,7 @@ function PendingActions({ transaction }: { transaction: BankTransaction }) {
                     'rounded-md border border-primary/30 bg-primary/5 p-2',
             )}
         >
-            {transaction.suggestion ? (
+            {transaction.suggestion && (
                 <p className="flex items-start gap-2 text-sm">
                     <Sparkles
                         className="mt-0.5 size-4 shrink-0 text-primary"
@@ -467,15 +547,8 @@ function PendingActions({ transaction }: { transaction: BankTransaction }) {
                         )}
                     </span>
                 </p>
-            ) : (
-                <span className="text-xs text-muted-foreground">
-                    {transaction.account.type === 'CREDIT' &&
-                    transaction.reference_date !== transaction.date
-                        ? `Entra na fatura que vence em ${formatDate(transaction.reference_date)}.`
-                        : ''}
-                </span>
             )}
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="ml-auto flex flex-wrap justify-end gap-2 sm:shrink-0 sm:flex-nowrap">
                 {transaction.suggestion &&
                     // A settlement rule with no month adding up still needs
                     // the expenses picked in the dialog.
@@ -535,10 +608,18 @@ function ReviewedRow({ transaction }: { transaction: BankTransaction }) {
                     aria-hidden
                 />
                 <span>
-                    {ignored && transaction.offset ? (
+                    {ignored && transaction.offset.length > 0 ? (
                         <>
-                            Compensada com “{transaction.offset.display_name}” (
-                            {formatShortDate(transaction.offset.date)})
+                            Compensada com{' '}
+                            {transaction.offset.map((other, index) => (
+                                <span key={other.id}>
+                                    {index > 0 && ', '}“{other.display_name}”{' '}
+                                    <span className="text-muted-foreground">
+                                        ({formatMoney(other.amount_cents)} em{' '}
+                                        {formatShortDate(other.date)})
+                                    </span>
+                                </span>
+                            ))}
                             <span className="block text-xs text-muted-foreground">
                                 Uma anula a outra: nada vira despesa.
                             </span>
@@ -687,8 +768,12 @@ function EntryDestination({ entry }: { entry: BankDestinationEntry }) {
 }
 
 function undoDescription(transaction: BankTransaction): string {
-    if (transaction.offset) {
-        return `Esta transação e “${transaction.offset.display_name}” deixam de se anular e voltam as duas para a caixa de entrada.`;
+    if (transaction.offset.length === 1) {
+        return `Esta transação e “${transaction.offset[0].display_name}” deixam de se anular e voltam as duas para a caixa de entrada.`;
+    }
+
+    if (transaction.offset.length > 1) {
+        return `As ${transaction.offset.length + 1} transações compensadas juntas deixam de se anular e voltam todas para a caixa de entrada.`;
     }
 
     switch (transaction.catalog_type) {

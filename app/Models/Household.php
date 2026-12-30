@@ -139,6 +139,18 @@ class Household extends Model
     }
 
     /**
+     * The other member, when the household has exactly two.
+     */
+    public function otherMember(User $user): ?User
+    {
+        $members = $this->members()->with('user')->get();
+
+        return $members->count() === 2
+            ? $members->first(fn (HouseholdMember $member) => $member->user_id !== $user->id)?->user
+            : null;
+    }
+
+    /**
      * The members' salaries keyed by user id, in membership order.
      *
      * @return Collection<int, int>

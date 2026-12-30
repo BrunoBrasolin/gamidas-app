@@ -7,10 +7,10 @@ use App\Models\BankSettlementItem;
 use App\Models\BankTransaction;
 use App\Models\ExpenseOccurrence;
 use App\Models\ExpenseShare;
-use App\Models\HouseholdMember;
 use App\Models\User;
 use App\Services\PaymentService;
 use App\Support\Money;
+use App\Support\Month;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Date;
@@ -41,6 +41,12 @@ final class BankSettlementService
     private const MAX_CANDIDATES = 500;
 
     /**
+     * Days a settlement of the month waits for its transfer to show up in
+     * the bank and be linked.
+     */
+    private const SETTLED_DAYS = 45;
+
+    /**
      * How much the chosen shares may exceed the transfer, for a value
      * rounded down (R$ 484,00 for R$ 484,69).
      */
@@ -69,11 +75,7 @@ final class BankSettlementService
     public function partnerOf(User $user): ?User
     {
         if (! array_key_exists($user->id, $this->partners)) {
-            $members = HouseholdMember::query()->where('household_id', $user->householdId())->with('user')->get();
-
-            $this->partners[$user->id] = $members->count() === 2
-                ? $members->first(fn (HouseholdMember $member) => $member->user_id !== $user->id)?->user
-                : null;
+            $this->partners[$user->id] = $user->household()?->otherMember($user);
         }
 
         return $this->partners[$user->id];
@@ -82,9 +84,9 @@ final class BankSettlementService
     /**
      * The household expenses the user may settle with the other member,
      * oldest first: pending ones with an amount, from a year back to three
-     * months ahead, and those already paid by a settlement in the other
-     * member's bank (the same transfer, seen in this bank, links them
-     * without paying again).
+     * months ahead, and those already paid by a settlement: in the other
+     * member's bank or, lately, of the month in Despesas (the same transfer,
+     * seen in this bank, links them without paying again).
      *
      * @return list<SettlementCandidate>
      */
@@ -111,7 +113,8 @@ final class BankSettlementService
             ->whereDoesntHave('settlementItems', fn (Builder $query) => $query->where('user_id', $user->id))
             ->where(fn (Builder $query) => $query
                 ->where('status', OccurrenceStatus::Pending)
-                ->orWhereHas('settlementItems', fn (Builder $query) => $query->where('user_id', $partner->id)))
+                ->orWhereHas('settlementItems', fn (Builder $query) => $query->where('user_id', $partner->id))
+                ->orWhereHas('householdSettlement', fn (Builder $query) => $query->where('created_at', '>=', Date::now()->subDays(self::SETTLED_DAYS))))
             ->with('shares')
             ->orderBy('due_date')
             ->orderBy('id')
@@ -155,10 +158,17 @@ final class BankSettlementService
         $reference = $transaction->date->year * 12 + $transaction->date->month;
 
         // Nearest month first; between two equally near, the earlier one
-        // (the transfer usually pays the month that just ended).
+        // (the transfer usually pays the month that just ended). What a
+        // settlement of the month already paid adds up on its own, apart
+        // from expenses registered after it.
         $months = collect($this->candidates($user))
-            ->groupBy(fn (SettlementCandidate $candidate) => $candidate->occurrence->billing_month->year * 12 + $candidate->occurrence->billing_month->month)
-            ->sortBy(fn ($candidates, int $month) => abs($month - $reference) * 2 + ($month > $reference ? 1 : 0));
+            ->groupBy(fn (SettlementCandidate $candidate) => Month::key($candidate->occurrence->billing_month).'#'.$candidate->occurrence->household_settlement_id)
+            ->sortBy(function ($candidates) use ($reference) {
+                $billing = $candidates->first()->occurrence->billing_month;
+                $month = $billing->year * 12 + $billing->month;
+
+                return abs($month - $reference) * 2 + ($month > $reference ? 1 : 0);
+            });
 
         foreach ($months as $candidates) {
             $owed = $candidates->filter(fn (SettlementCandidate $candidate) => $candidate->payerId === $senderId);
@@ -187,8 +197,8 @@ final class BankSettlementService
     /**
      * Pay the chosen expenses with the transfer, all or nothing: each one
      * becomes paid on the transfer's date in the name of the member who owed
-     * the share. Expenses the other member already settled from their bank
-     * are only linked.
+     * the share. Expenses already settled, from the other member's bank or in
+     * Despesas, are only linked.
      *
      * The actor cannot confirm the expenses they registered on their word
      * alone, so paying one of those takes a transfer the bank shows to be
@@ -248,9 +258,9 @@ final class BankSettlementService
                 }
 
                 if ($occurrence->isPaid()) {
-                    // The other member settled it from their bank: this side
-                    // of the same transfer only links it.
-                    if (! $settlements->contains($partner->id)) {
+                    // Settled from the other member's bank or in Despesas:
+                    // the same transfer, seen here, only links it.
+                    if (! $settlements->contains($partner->id) && $occurrence->household_settlement_id === null) {
                         throw ValidationException::withMessages(['occurrence_ids' => "“{$occurrence->title}” já foi paga."]);
                     }
                 } else {
@@ -325,8 +335,8 @@ final class BankSettlementService
 
     /**
      * Undo the transfer's settlement: its expenses become pending again,
-     * except those the other member's bank settled too, which stay paid and
-     * only lose this side's link.
+     * except those settled in the other member's bank or in Despesas too,
+     * which stay paid and only lose this side's link.
      */
     public function undo(BankTransaction $transaction, User $actor): void
     {

@@ -56,12 +56,15 @@ export type Occurrence = {
     paid_by: UserRef | null;
     /** The bank transaction proving the payment, from the bank inbox. */
     bank_proof?: { date: string; member: string } | null;
-    /** The transfer between the members that paid it (house settlement). */
+    /**
+     * The settlement that paid it: a transfer in a member's bank or, without
+     * member and channel, the settlement of the month.
+     */
     settlement_proof?: {
         date: string;
-        member: string;
+        member: string | null;
         amount_cents: number;
-        channel: string;
+        channel: string | null;
     } | null;
     payment: {
         confirm_label: string;
@@ -76,6 +79,31 @@ export type Occurrence = {
         move_to_personal: boolean;
     };
     history?: PaymentEvent[];
+};
+
+/**
+ * What the two members owe each other in a month, as the viewer sees it: a
+ * positive net is what they pay, a negative one what they receive.
+ */
+export type HouseholdBalance = {
+    partner: { user_id: number; first_name: string };
+    month: string;
+    /** Pending expenses in the balance. */
+    count: number;
+    owed_by_me_cents: number;
+    owed_to_me_cents: number;
+    net_cents: number;
+    awaiting_amount_count: number;
+    can_settle: boolean;
+    earlier: { month: string; net_cents: number }[];
+    settlements: {
+        id: number;
+        paid_by_me: boolean;
+        amount_cents: number;
+        count: number;
+        date: string;
+        can_undo: boolean;
+    }[];
 };
 
 export type MemberTotals = {

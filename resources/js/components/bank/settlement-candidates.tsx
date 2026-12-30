@@ -212,13 +212,9 @@ export function SettlementCandidates({
                                                                 }
                                                             </Badge>
                                                         )}
-                                                        {candidate.settled_by_partner && (
+                                                        {candidate.already_settled && (
                                                             <Badge variant="secondary">
-                                                                Já acertada pelo
-                                                                banco de{' '}
-                                                                {
-                                                                    partner.first_name
-                                                                }
+                                                                Já acertada
                                                             </Badge>
                                                         )}
                                                     </span>

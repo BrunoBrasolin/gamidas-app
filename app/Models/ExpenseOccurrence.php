@@ -39,6 +39,7 @@ use Illuminate\Support\Carbon;
  * @property OccurrenceStatus $status
  * @property Carbon|null $paid_at
  * @property int|null $paid_by_user_id
+ * @property int|null $household_settlement_id The settlement of the month that paid it.
  * @property bool $is_customized
  * @property int $created_by_user_id
  * @property int|null $updated_by_user_id
@@ -50,6 +51,7 @@ use Illuminate\Support\Carbon;
  * @property-read User $creator
  * @property-read User|null $editor
  * @property-read User|null $payer
+ * @property-read HouseholdSettlement|null $householdSettlement
  * @property-read Collection<int, BankTransaction> $bankTransactions
  * @property-read Collection<int, BankSettlementItem> $settlementItems
  * @property-read Collection<int, BankSplitItem> $bankSplitItems
@@ -57,7 +59,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'household_id', 'scope', 'source', 'recurring_expense_id',
     'installment_number', 'installment_count', 'title', 'notes', 'billing_month',
-    'due_date', 'amount_cents', 'status', 'paid_at', 'paid_by_user_id', 'is_customized',
+    'due_date', 'amount_cents', 'status', 'paid_at', 'paid_by_user_id', 'household_settlement_id', 'is_customized',
     'created_by_user_id', 'updated_by_user_id',
 ])]
 class ExpenseOccurrence extends Model
@@ -118,11 +120,15 @@ class ExpenseOccurrence extends Model
     }
 
     /**
-     * Paid by a house settlement ("Acerto da casa"): only undoing the
-     * settlement in the bank inbox reopens it.
+     * Paid along with others by a settlement — of the month, in Despesas, or
+     * by a transfer in the bank inbox: only undoing it there reopens it.
      */
     public function isSettled(): bool
     {
+        if ($this->household_settlement_id !== null) {
+            return true;
+        }
+
         return $this->relationLoaded('settlementItems')
             ? $this->settlementItems->isNotEmpty()
             : $this->settlementItems()->exists();
@@ -231,6 +237,16 @@ class ExpenseOccurrence extends Model
     public function payer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'paid_by_user_id');
+    }
+
+    /**
+     * The settlement of the month that paid this expense, if any.
+     *
+     * @return BelongsTo<HouseholdSettlement, $this>
+     */
+    public function householdSettlement(): BelongsTo
+    {
+        return $this->belongsTo(HouseholdSettlement::class);
     }
 
     /**

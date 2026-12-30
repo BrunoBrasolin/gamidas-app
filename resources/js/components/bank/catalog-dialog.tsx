@@ -266,6 +266,8 @@ export function CatalogDialog({
                         {transaction.display_name} ·{' '}
                         <Money cents={transaction.amount_cents} /> em{' '}
                         {formatDate(transaction.date)}
+                        {transaction.counterparty_document &&
+                            ` · ${transaction.counterparty_document}`}
                     </DialogDescription>
                 </DialogHeader>
 

@@ -33,6 +33,7 @@ final class ExpensePresenter
         'recurringExpense:id,kind',
         'bankTransactions:id,expense_occurrence_id,user_id,date,removed_at',
         'settlementItems.bankTransaction:id,user_id,date,amount_cents,channel',
+        'householdSettlement',
         'bankSplitItems.bankTransaction:id,user_id,date,removed_at',
     ];
 
@@ -166,10 +167,11 @@ final class ExpensePresenter
     }
 
     /**
-     * The house settlement that paid the expense: the transfer between the
-     * members, when, from whose bank and for how much in total.
+     * The settlement that paid the expense: the transfer between the members
+     * (when, from whose bank and for how much in total) or, without one, the
+     * settlement of the month registered in Despesas.
      *
-     * @return array{date: string, member: string, amount_cents: int, channel: string}|null
+     * @return array{date: string, member: string|null, amount_cents: int, channel: string|null}|null
      */
     private function settlementProof(ExpenseOccurrence $occurrence): ?array
     {
@@ -183,7 +185,14 @@ final class ExpensePresenter
             ->first();
 
         if ($transaction === null) {
-            return null;
+            $settlement = $occurrence->householdSettlement;
+
+            return $settlement === null ? null : [
+                'date' => (string) $settlement->created_at?->toDateString(),
+                'member' => null,
+                'amount_cents' => $settlement->amount_cents,
+                'channel' => null,
+            ];
         }
 
         return [

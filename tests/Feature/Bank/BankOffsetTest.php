@@ -255,8 +255,8 @@ class BankOffsetTest extends TestCase
         $this->actingAs($this->bruno)
             ->get(route('bank.inbox', ['status' => 'ignored']))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('transactions.data.0.offset.display_name', 'Loja Exemplo')
-                ->where('transactions.data.1.offset.display_name', 'Ajuste'));
+                ->where('transactions.data.0.offset.0.display_name', 'Loja Exemplo')
+                ->where('transactions.data.1.offset.0.display_name', 'Ajuste'));
     }
 
     public function test_pairs_never_cross_accounts_values_or_members(): void
@@ -329,5 +329,152 @@ class BankOffsetTest extends TestCase
         $this->assertNull($refund->offset_transaction_id);
         $this->assertNotNull($this->tx('tx-iof')->removed_at);
         $this->assertNull($this->tx('tx-iof')->offset_transaction_id);
+    }
+
+    /**
+     * R$ 370,00 received and sent on in two transfers, R$ 366,64 and R$ 3,36.
+     *
+     * @return list<BankTransaction>
+     */
+    private function receivedAndSentInTwo(): array
+    {
+        $checking = $this->createBankAccount($this->connection, BankAccountType::Bank, 'acc-checking');
+
+        return [
+            $this->createBankTransaction($checking, ['id' => 'tx-in', 'description' => 'Transferência Recebida|Carlos Exemplo', 'amount' => 370, 'type' => 'CREDIT']),
+            $this->createBankTransaction($checking, ['id' => 'tx-out-1', 'description' => 'Transferência enviada pelo Pix', 'amount' => -366.64]),
+            $this->createBankTransaction($checking, ['id' => 'tx-out-2', 'description' => 'Transferência enviada pelo Pix|Carlos Exemplo', 'amount' => -3.36]),
+        ];
+    }
+
+    /**
+     * @param  list<BankTransaction>  $transactions
+     * @return list<int>
+     */
+    private function ids(array $transactions): array
+    {
+        return array_map(fn (BankTransaction $transaction) => $transaction->id, $transactions);
+    }
+
+    public function test_one_transaction_cancels_out_several_that_add_up_to_it(): void
+    {
+        $transactions = $this->receivedAndSentInTwo();
+        [$in, $first, $second] = $transactions;
+
+        $this->actingAs($this->bruno)
+            ->post(route('bank.inbox.offset'), ['transaction_ids' => [$second->id, $in->id, $first->id]])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        foreach ($transactions as $transaction) {
+            $transaction->refresh();
+            $this->assertSame(BankReviewStatus::Ignored, $transaction->review_status);
+            $this->assertTrue($transaction->isOffset());
+            $this->assertEqualsCanonicalizing(
+                array_values(array_diff($this->ids($transactions), [$transaction->id])),
+                $this->ids($transaction->offsetOthers()),
+            );
+        }
+
+        $this->assertSame(0, PersonalTransaction::query()->count());
+        $this->assertSame(1, AuditLog::query()->where('action', 'bank.offset')->count());
+
+        $this->actingAs($this->bruno)
+            ->get(route('bank.inbox', ['status' => 'ignored']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('transactions.data', 3)
+                ->has('transactions.data.0.offset', 2)
+                ->where('transactions.data.2.offset.0.amount_cents', 36_664)
+                ->where('transactions.data.2.offset.1.amount_cents', 336));
+    }
+
+    public function test_undoing_any_of_a_group_brings_all_back(): void
+    {
+        $transactions = $this->receivedAndSentInTwo();
+
+        foreach ($transactions as $transaction) {
+            app(BankOffsetService::class)->cancelOut($this->ids($transactions), $this->bruno->id, $this->bruno);
+
+            $this->actingAs($this->bruno)->delete(route('bank.transactions.reopen', $transaction))->assertSessionHasNoErrors();
+
+            foreach ($transactions as $side) {
+                $side->refresh();
+                $this->assertTrue($side->isPending());
+                $this->assertNull($side->offset_transaction_id);
+                $this->assertNull($side->ignore_reason);
+            }
+        }
+    }
+
+    public function test_undoing_a_group_leaves_other_pairs_alone(): void
+    {
+        $transactions = $this->receivedAndSentInTwo();
+        app(BankOffsetService::class)->cancelOut($this->ids($transactions), $this->bruno->id, $this->bruno);
+        $account = $transactions[0]->account;
+        $charge = $this->createBankTransaction($account, ['amount' => -10]);
+        $refund = $this->createBankTransaction($account, ['amount' => 10, 'type' => 'CREDIT']);
+        app(BankOffsetService::class)->pair($charge, $refund, $this->bruno);
+
+        app(BankOffsetService::class)->release($transactions[2]);
+
+        $this->assertPaired($charge, $refund);
+        $this->assertTrue($transactions[0]->fresh()->isPending());
+    }
+
+    public function test_a_group_must_add_up_and_be_pending_in_one_account_of_the_user(): void
+    {
+        [$in, $first, $second] = $this->receivedAndSentInTwo();
+        $card = $this->createBankAccount($this->connection, BankAccountType::Credit, 'acc-card');
+        $otherAccount = $this->createBankTransaction($card, ['amount' => 3.36]);
+        $leticiaAccount = $this->createBankAccount($this->createBankConnection($this->leticia, 'item-leticia'), BankAccountType::Bank, 'acc-leticia');
+        $leticias = $this->createBankTransaction($leticiaAccount, ['amount' => -3.36]);
+        $catalogued = $this->createBankTransaction($in->account, ['amount' => -3.36]);
+        app(BankCatalogService::class)->catalog($catalogued, $this->bruno, new CatalogChoice('personal'));
+
+        $refused = [
+            [$in->id],
+            [$in->id, $first->id],
+            [$first->id, $second->id],
+            [$in->id, $first->id, $otherAccount->id],
+            [$in->id, $first->id, $leticias->id],
+            [$in->id, $first->id, $catalogued->id],
+        ];
+
+        foreach ($refused as $ids) {
+            $this->actingAs($this->bruno)
+                ->post(route('bank.inbox.offset'), ['transaction_ids' => $ids])
+                ->assertSessionHasErrors('transaction_ids');
+        }
+
+        foreach ([$in, $first, $second, $otherAccount, $leticias] as $transaction) {
+            $this->assertTrue($transaction->fresh()->isPending());
+        }
+    }
+
+    public function test_a_group_survives_the_bank_recreating_its_hub_and_is_released_when_one_vanishes(): void
+    {
+        $this->pluggyTransaction('acc-card', 'tx-buy-1', ['date' => '2026-11-10T00:00:00.000Z', 'description' => 'Loja Um', 'amount' => 30, 'status' => 'PENDING']);
+        $this->pluggyTransaction('acc-card', 'tx-buy-2', ['date' => '2026-11-10T00:00:00.000Z', 'description' => 'Loja Dois', 'amount' => 20, 'status' => 'PENDING']);
+        $this->pluggyTransaction('acc-card', 'tx-credit', ['date' => '2026-11-12T00:00:00.000Z', 'description' => 'Ajuste', 'amount' => -50, 'type' => 'CREDIT']);
+        $this->sync();
+        $group = [$this->tx('tx-buy-1'), $this->tx('tx-buy-2'), $this->tx('tx-credit')];
+        app(BankOffsetService::class)->cancelOut($this->ids($group), $this->bruno->id, $this->bruno);
+
+        Date::setTestNow('2026-11-20 12:00:00');
+        $this->removePluggyTransaction('acc-card', 'tx-buy-1');
+        $this->pluggyTransaction('acc-card', 'tx-buy-new', [
+            'date' => '2026-11-10T00:00:00.000Z', 'description' => 'Loja Um', 'amount' => 30, 'createdAt' => '2026-11-20T08:00:00.000Z',
+        ]);
+        $this->sync();
+
+        $this->assertCount(2, $this->tx('tx-buy-new')->offsetOthers());
+        $this->assertCount(2, $this->tx('tx-buy-2')->offsetOthers());
+
+        $this->removePluggyTransaction('acc-card', 'tx-buy-2');
+        $this->sync();
+
+        $this->assertTrue($this->tx('tx-buy-new')->isPending());
+        $this->assertTrue($this->tx('tx-credit')->isPending());
+        $this->assertNull($this->tx('tx-credit')->offset_transaction_id);
     }
 }

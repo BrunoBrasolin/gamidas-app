@@ -114,8 +114,6 @@ final class BankPresenter
      */
     public function transaction(BankTransaction $transaction, CarbonImmutable $referenceDate, ?BankSuggestion $suggestion = null, array $candidates = [], array $offsetCandidates = [], array $settlementIds = []): array
     {
-        $offset = $transaction->offsetTransaction;
-
         return [
             'id' => $transaction->id,
             'date' => $transaction->date->toDateString(),
@@ -162,7 +160,7 @@ final class BankPresenter
                 ? $this->settlement($transaction)
                 : null,
             'settlement_ids' => $settlementIds,
-            'offset' => $offset === null ? null : $this->offsetSide($offset),
+            'offset' => array_map(fn (BankTransaction $other) => $this->offsetSide($other), $transaction->offsetOthers()),
             'offset_candidates' => array_map(fn (BankTransaction $other) => $this->offsetSide($other), $offsetCandidates),
             'suggestion' => $suggestion === null ? null : [
                 'action' => $suggestion->choice->action,
@@ -243,9 +241,9 @@ final class BankPresenter
     }
 
     /**
-     * The other side of a pair that cancels out.
+     * Another transaction of a pair or group that cancels out.
      *
-     * @return array{id: int, display_name: string, description: string, date: string, direction: string, removed: bool}
+     * @return array{id: int, display_name: string, description: string, date: string, direction: string, amount_cents: int, removed: bool}
      */
     private function offsetSide(BankTransaction $other): array
     {
@@ -255,6 +253,7 @@ final class BankPresenter
             'description' => $other->description,
             'date' => $other->date->toDateString(),
             'direction' => $other->direction->value,
+            'amount_cents' => $other->amount_cents,
             'removed' => $other->removed_at !== null,
         ];
     }
@@ -300,7 +299,7 @@ final class BankPresenter
             'installment_count' => $occurrence->installment_count,
             'payer_user_id' => $candidate->payerId,
             'share_cents' => $candidate->shareCents,
-            'settled_by_partner' => $candidate->settledByPartner,
+            'already_settled' => $candidate->alreadySettled,
         ];
     }
 

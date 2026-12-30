@@ -96,13 +96,14 @@ export type BankSplitPart = {
     entry: BankDestinationEntry | null;
 };
 
-/** The other side of a refund and its charge, which cancel each other out. */
+/** Another transaction of a pair or group that cancels out. */
 export type BankOffsetSide = {
     id: number;
     display_name: string;
     description: string;
     date: string;
     direction: 'out' | 'in';
+    amount_cents: number;
     removed: boolean;
 };
 
@@ -120,8 +121,8 @@ export type BankSettlementCandidate = {
     installment_count: number | null;
     payer_user_id: number;
     share_cents: number;
-    /** Already paid by the same transfer seen in the other member's bank. */
-    settled_by_partner: boolean;
+    /** Already paid by a settlement: the transfer is only linked to it. */
+    already_settled: boolean;
 };
 
 export type BankCandidate = {
@@ -178,7 +179,8 @@ export type BankTransaction = {
     settlement: { count: number; months: string[] } | null;
     /** The household expenses whose shares add up to the transfer. */
     settlement_ids: number[];
-    offset: BankOffsetSide | null;
+    /** What it cancels out with; empty when it does not. */
+    offset: BankOffsetSide[];
     offset_candidates: BankOffsetSide[];
     suggestion: {
         action: BankCatalogAction;

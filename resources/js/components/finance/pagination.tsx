@@ -2,7 +2,14 @@ import { Link } from '@inertiajs/react';
 import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
-export function Pagination<T>({ page }: { page: Paginated<T> }) {
+export function Pagination<T>({
+    page,
+    preserveState = false,
+}: {
+    page: Paginated<T>;
+    /** Keep what the page holds (a selection) when changing pages. */
+    preserveState?: boolean;
+}) {
     if (page.last_page <= 1) {
         return null;
     }
@@ -30,6 +37,7 @@ export function Pagination<T>({ page }: { page: Paginated<T> }) {
                             key={index}
                             href={link.url}
                             preserveScroll
+                            preserveState={preserveState}
                             className={cn(
                                 'rounded-md border px-3 py-1',
                                 link.active

@@ -400,11 +400,9 @@ final class BankCatalogService
                 throw ValidationException::withMessages(['transaction' => 'Esta transação já está na caixa de entrada.']);
             }
 
-            // A pair that cancels out is undone as a whole.
+            // Transactions that cancel out are released as a whole.
             if ($transaction->isOffset()) {
-                $partner = $this->offsets->unpair($transaction);
-
-                foreach (array_filter([$transaction, $partner]) as $side) {
+                foreach ([$transaction, ...$this->offsets->release($transaction)] as $side) {
                     $this->audit->record('bank.reopened', $side, $actor, $actor->householdId(), [
                         'review_status' => BankReviewStatus::Ignored->value,
                         'ignore_reason' => BankTransaction::IGNORED_OFFSET,
@@ -893,13 +891,10 @@ final class BankCatalogService
                 ->where('bank_transaction_id', $replaced->id)
                 ->update(['bank_transaction_id' => $transaction->id]);
 
-            // The other side of a pair now points at the new transaction.
-            if ($replaced->offset_transaction_id !== null) {
-                BankTransaction::query()
-                    ->whereKey($replaced->offset_transaction_id)
-                    ->where('offset_transaction_id', $replaced->id)
-                    ->update(['offset_transaction_id' => $transaction->id]);
-            }
+            // Whatever it cancelled out now points at the new transaction.
+            BankTransaction::query()
+                ->where('offset_transaction_id', $replaced->id)
+                ->update(['offset_transaction_id' => $transaction->id]);
 
             $replaced->delete();
         });

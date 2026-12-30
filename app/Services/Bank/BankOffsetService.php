@@ -8,6 +8,7 @@ use App\Models\BankAccount;
 use App\Models\BankTransaction;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
@@ -18,7 +19,8 @@ use Illuminate\Validation\ValidationException;
  * Pairs transactions that cancel each other out ("compensação"): a refund
  * and the charge it reverses, in the same account, with the same value and
  * opposite directions. Both sides are ignored and point at one another, so
- * nothing reaches the expenses and the net is zero.
+ * nothing reaches the expenses and the net is zero. By hand, more than two
+ * can cancel out together, as long as what came in adds up to what went out.
  *
  * A strong pair — the incoming side says it is a refund ("estorno", "de
  * volta"...) and the descriptions match without that word — is paired as
@@ -158,59 +160,85 @@ final class BankOffsetService
     }
 
     /**
-     * Pair two pending transactions. Both rows are locked, since a webhook
-     * and the scheduled sync may run at the same time.
+     * Pair two pending transactions that cancel each other out.
      */
     public function pair(BankTransaction $first, BankTransaction $second, ?User $actor): void
     {
-        DB::transaction(function () use ($first, $second, $actor) {
+        $this->cancelOut([$first->id, $second->id], $first->user_id, $actor, 'offset_transaction_id');
+    }
+
+    /**
+     * Cancel out several pending transactions of the user at once (one PIX
+     * received and the two sent that add up to it): same account, with the
+     * money in adding up exactly to the money out. All or nothing.
+     *
+     * The first one is the hub: the others point at it, and it points at the
+     * second, so a pair is simply a group of two (see
+     * {@see BankTransaction::offsetOthers()}). The rows are locked, since a
+     * webhook and the scheduled sync may run at the same time.
+     *
+     * @param  list<int>  $ids
+     * @param  string  $field  Where a validation error is reported.
+     */
+    public function cancelOut(array $ids, int $userId, ?User $actor, string $field = 'transaction_ids'): void
+    {
+        $ids = array_values(array_unique($ids));
+
+        DB::transaction(function () use ($ids, $userId, $actor, $field) {
             $rows = BankTransaction::query()
-                ->whereKey([$first->id, $second->id])
+                ->where('user_id', $userId)
+                ->whereKey($ids)
                 ->orderBy('id')
                 ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
+                ->get();
 
-            $first = $rows->get($first->id);
-            $second = $rows->get($second->id);
+            $problem = $rows->count() === count($ids)
+                ? $this->whyNotCancelOut($rows)
+                : 'Alguma transação escolhida não existe mais. Recarregue a página e escolha de novo.';
 
-            if ($first === null || $second === null || ! $this->canPair($first, $second)) {
-                throw ValidationException::withMessages([
-                    'offset_transaction_id' => 'Estas transações não se anulam: precisam ser da mesma conta, com o mesmo valor, uma entrada e uma saída, ambas na caixa de entrada.',
-                ]);
+            if ($problem !== null) {
+                throw ValidationException::withMessages([$field => $problem]);
             }
 
+            $hub = $rows->firstOrFail();
+            $second = $rows->skip(1)->firstOrFail();
             $now = Date::now();
 
-            foreach ([[$first, $second], [$second, $first]] as [$side, $other]) {
-                $side->update([
+            foreach ($rows as $row) {
+                $row->update([
                     'review_status' => BankReviewStatus::Ignored,
                     'catalog_type' => null,
                     'ignore_reason' => BankTransaction::IGNORED_OFFSET,
-                    'offset_transaction_id' => $other->id,
+                    'offset_transaction_id' => $row->id === $hub->id ? $second->id : $hub->id,
                     'reviewed_at' => $now,
                 ]);
             }
 
-            $owner = $actor ?? $first->user;
-
-            $this->audit->record('bank.offset', $first, $actor, $owner->householdId(), null, [
-                'offset_transaction_id' => $second->id,
-                'amount_cents' => $first->amount_cents,
+            $this->audit->record('bank.offset', $hub, $actor, ($actor ?? $hub->user)->householdId(), null, [
+                'transaction_ids' => $rows->modelKeys(),
+                'amount_cents' => $this->total($rows, BankDirection::In),
                 'automatic' => $actor === null,
             ]);
         });
     }
 
     /**
-     * Undo a pair: both sides go back to the inbox. Returns the other side.
+     * Undo a pair or group: every transaction of it goes back to the inbox.
+     *
+     * @return Collection<int, BankTransaction> The other ones.
      */
-    public function unpair(BankTransaction $transaction): ?BankTransaction
+    public function release(BankTransaction $transaction): Collection
     {
         return DB::transaction(function () use ($transaction) {
-            $ids = array_filter([$transaction->id, $transaction->offset_transaction_id]);
-            $rows = BankTransaction::query()->whereKey($ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            $partner = $transaction->offset_transaction_id !== null ? $rows->get($transaction->offset_transaction_id) : null;
+            // Another one of the same group may have released it already.
+            $ends = array_values(array_filter([$transaction->id, $transaction->fresh()?->offset_transaction_id]));
+
+            $rows = BankTransaction::query()
+                ->where('user_id', $transaction->user_id)
+                ->where(fn (Builder $query) => $query->whereKey($ends)->orWhereIn('offset_transaction_id', $ends))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
 
             foreach ($rows as $row) {
                 if ($row->offset_transaction_id !== null || $row->ignore_reason === BankTransaction::IGNORED_OFFSET) {
@@ -224,14 +252,14 @@ final class BankOffsetService
                 }
             }
 
-            return $partner;
+            return $rows->toBase()->reject(fn (BankTransaction $row) => $row->id === $transaction->id)->values();
         });
     }
 
     /**
-     * After a sync: pairs whose side the bank removed (and did not re-create
-     * under a new id, which would have inherited the pair) are undone, and
-     * the remaining side goes back to the inbox.
+     * After a sync: pairs and groups with a side the bank removed (and did
+     * not re-create under a new id, which would have inherited its place)
+     * are undone, and the remaining ones go back to the inbox.
      */
     public function releaseVanished(BankAccount $account): int
     {
@@ -242,7 +270,7 @@ final class BankOffsetService
             ->get();
 
         foreach ($vanished as $transaction) {
-            $this->unpair($transaction);
+            $this->release($transaction);
         }
 
         return $vanished->count();
@@ -307,16 +335,37 @@ final class BankOffsetService
         return $first->account->isCreditCard() || $first->match_key === $second->match_key;
     }
 
-    private function canPair(BankTransaction $first, BankTransaction $second): bool
+    /**
+     * Why the transactions do not cancel out, or null when they do.
+     *
+     * @param  Collection<int, BankTransaction>  $rows
+     */
+    private function whyNotCancelOut(Collection $rows): ?string
     {
-        return $first->id !== $second->id
-            && $first->user_id === $second->user_id
-            && $first->bank_account_id === $second->bank_account_id
-            && $first->amount_cents === $second->amount_cents
-            && $first->direction !== $second->direction
-            && $first->isPending() && $second->isPending()
-            && $first->removed_at === null && $second->removed_at === null
-            && $first->offset_transaction_id === null && $second->offset_transaction_id === null;
+        if ($rows->contains(fn (BankTransaction $row) => ! $row->isPending() || $row->removed_at !== null || $row->offset_transaction_id !== null)) {
+            return 'Só dá para compensar transações que estão na caixa de entrada. Recarregue a página e escolha de novo.';
+        }
+
+        if ($rows->pluck('bank_account_id')->unique()->count() > 1) {
+            return 'Só dá para compensar transações da mesma conta.';
+        }
+
+        $in = $this->total($rows, BankDirection::In);
+        $out = $this->total($rows, BankDirection::Out);
+
+        if ($in === 0 || $in !== $out) {
+            return 'Estas transações não se anulam: as entradas somam '.Money::format($in).' e as saídas, '.Money::format($out).'.';
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  Collection<int, BankTransaction>  $rows
+     */
+    private function total(Collection $rows, BankDirection $direction): int
+    {
+        return (int) $rows->filter(fn (BankTransaction $row) => $row->direction === $direction)->sum('amount_cents');
     }
 
     private function days(BankTransaction $first, BankTransaction $second): int

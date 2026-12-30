@@ -131,8 +131,7 @@ class ExpenseOccurrencePolicy
 
     /**
      * Only the member who confirmed a household payment can reopen it. An
-     * expense paid by a
-     * house settlement is reopened by undoing the settlement in the inbox.
+     * expense paid by a settlement is reopened by undoing the settlement.
      */
     public function reopenPayment(User $user, ExpenseOccurrence $occurrence): Response
     {
@@ -142,6 +141,10 @@ class ExpenseOccurrencePolicy
 
         if (! $occurrence->isPaid()) {
             return Response::deny('Esta despesa não está paga.');
+        }
+
+        if ($occurrence->household_settlement_id !== null) {
+            return Response::deny('Esta despesa foi paga no acerto do mês. Para reabri-la, desfaça o acerto em Despesas da casa.');
         }
 
         if ($occurrence->isSettled()) {

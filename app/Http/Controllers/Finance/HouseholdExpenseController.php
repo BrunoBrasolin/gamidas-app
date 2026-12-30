@@ -14,6 +14,7 @@ use App\Models\ExpenseShare;
 use App\Models\User;
 use App\Services\Bank\BankCatalogService;
 use App\Services\ExpenseService;
+use App\Services\HouseholdSettlementService;
 use App\Services\HouseholdSummary;
 use App\Services\PaymentService;
 use App\Support\Month;
@@ -33,7 +34,7 @@ class HouseholdExpenseController extends Controller
      * entries; links to them (/expenses?scope=personal, /personal/bills)
      * land in Finanças pessoais › Despesas.
      */
-    public function index(Request $request, HouseholdSummary $summary, BankCatalogService $catalog): Response|RedirectResponse
+    public function index(Request $request, HouseholdSummary $summary, HouseholdSettlementService $settlements, BankCatalogService $catalog): Response|RedirectResponse
     {
         if ($request->query('scope') === 'personal') {
             return to_route('personal.transactions.index', 'expenses');
@@ -94,6 +95,8 @@ class HouseholdExpenseController extends Controller
             ]),
             'totals' => $totals,
             'summary' => $summary->month($household, $month),
+            // What the members owe each other: the whole month, whatever the filters.
+            'balance' => $settlements->balance($user, $month),
             'members' => $presenter->members(),
             'bankInboxCount' => $catalog->pendingOf($user)->count(),
         ]);

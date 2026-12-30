@@ -25,18 +25,30 @@ const MAX_INSTALLMENTS = 120;
 /**
  * Creates a one-off expense, optionally split into monthly installments of
  * the same amount, or edits a single monthly occurrence of any expense. The
- * billing month is always the month of the due date.
+ * billing month is always the month of the due date. Opens from its trigger,
+ * or is controlled through open/onOpenChange (to open it from a menu item).
  */
 export function ExpenseFormDialog({
     trigger,
+    open: controlledOpen,
+    onOpenChange,
     month,
     occurrence,
 }: {
-    trigger: ReactNode;
+    trigger?: ReactNode;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
     month: string;
     occurrence?: Occurrence;
 }) {
-    const [open, setOpen] = useState(false);
+    const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+    const open = controlledOpen ?? uncontrolledOpen;
+
+    function setOpen(next: boolean) {
+        setUncontrolledOpen(next);
+        onOpenChange?.(next);
+    }
+
     const editing = occurrence !== undefined;
     const isRecurring = occurrence?.source === 'recurring';
     const awaitsAmount = occurrence?.awaits_amount ?? false;
@@ -66,7 +78,7 @@ export function ExpenseFormDialog({
                 setOpen(next);
             }}
         >
-            <DialogTrigger asChild>{trigger}</DialogTrigger>
+            {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
             <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>

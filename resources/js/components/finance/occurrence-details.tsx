@@ -1,14 +1,11 @@
-import { Info } from 'lucide-react';
 import { Money } from '@/components/finance/money';
 import { StatusBadge } from '@/components/finance/status-badge';
-import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from '@/components/ui/dialog';
 import {
     formatDate,
@@ -20,31 +17,26 @@ import type { Member, Occurrence } from '@/types';
 
 /**
  * Shows who created, edited and paid an expense, how its shares were
- * calculated and its payment history.
+ * calculated and its payment history. Controlled: it opens from the expense's
+ * menu.
  */
 export function OccurrenceDetails({
     occurrence,
     members,
+    open,
+    onOpenChange,
 }: {
     occurrence: Occurrence;
     members: Member[];
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
 }) {
     const nameOf = (userId: number) =>
         members.find((member) => member.user_id === userId)?.first_name ??
         'Ex-membro';
 
     return (
-        <Dialog>
-            <DialogTrigger asChild>
-                <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    aria-label={`Detalhes de ${occurrence.title}`}
-                >
-                    <Info className="size-4" />
-                </Button>
-            </DialogTrigger>
+        <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>{occurrence.title}</DialogTitle>
@@ -103,6 +95,21 @@ export function OccurrenceDetails({
                             </dd>
                         </>
                     )}
+                    {occurrence.status !== 'paid' &&
+                        !occurrence.awaits_amount &&
+                        !occurrence.payment.can_confirm && (
+                            <>
+                                <dt className="text-muted-foreground">
+                                    Pagamento
+                                </dt>
+                                <dd>
+                                    Falta confirmar “
+                                    {occurrence.payment.confirm_label}”. Quem
+                                    cadastrou a despesa não confirma o próprio
+                                    pagamento.
+                                </dd>
+                            </>
+                        )}
                     {occurrence.notes && (
                         <>
                             <dt className="text-muted-foreground">

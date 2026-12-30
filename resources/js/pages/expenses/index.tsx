@@ -4,21 +4,18 @@ import {
     HandCoins,
     Inbox,
     Landmark,
-    Pencil,
     Plus,
     Receipt,
-    Trash2,
-    Wallet,
 } from 'lucide-react';
 import { BalanceCard } from '@/components/finance/balance-card';
 import { ConfirmDialog } from '@/components/finance/confirm-dialog';
 import { EmptyState } from '@/components/finance/empty-state';
 import { FilterSelect } from '@/components/finance/filter-select';
 import { ExpenseFormDialog } from '@/components/finance/expense-form-dialog';
+import { ExpenseMenu } from '@/components/finance/expense-menu';
 import { ExpenseTabs } from '@/components/finance/expense-tabs';
 import { Money } from '@/components/finance/money';
 import { MonthNavigator } from '@/components/finance/month-navigator';
-import { OccurrenceDetails } from '@/components/finance/occurrence-details';
 import { PageHeader } from '@/components/finance/page-header';
 import { Pagination } from '@/components/finance/pagination';
 import { PaymentActions } from '@/components/finance/payment-actions';
@@ -38,6 +35,7 @@ import {
 import { useQueryFilters } from '@/hooks/use-query-filters';
 import {
     formatDate,
+    formatDateTime,
     formatMoney,
     formatMonth,
     formatShortDate,
@@ -228,10 +226,12 @@ export default function ExpensesIndex({
                                                     key={member.user_id}
                                                     className="text-right"
                                                 >
-                                                    Parte de {member.first_name}
+                                                    Parte de{' '}
+                                                    <span className="block">
+                                                        {member.first_name}
+                                                    </span>
                                                 </TableHead>
                                             ))}
-                                            <TableHead>Pagamento</TableHead>
                                             <TableHead>Situação</TableHead>
                                             <TableHead className="pr-4 text-right">
                                                 <span className="sr-only">
@@ -272,25 +272,24 @@ export default function ExpensesIndex({
                                                     </TableCell>
                                                 ))}
                                                 <TableCell>
-                                                    <PaymentActions
+                                                    <PaymentStatus
                                                         occurrence={occurrence}
-                                                    />
-                                                </TableCell>
-                                                <TableCell>
-                                                    <StatusBadge
-                                                        status={
-                                                            occurrence.status
-                                                        }
-                                                        overdue={
-                                                            occurrence.is_overdue
-                                                        }
                                                     />
                                                 </TableCell>
                                                 <TableCell className="pr-4">
-                                                    <RowActions
-                                                        occurrence={occurrence}
-                                                        members={members}
-                                                    />
+                                                    <div className="flex items-center justify-end gap-1">
+                                                        <PaymentActions
+                                                            occurrence={
+                                                                occurrence
+                                                            }
+                                                        />
+                                                        <ExpenseMenu
+                                                            occurrence={
+                                                                occurrence
+                                                            }
+                                                            members={members}
+                                                        />
+                                                    </div>
                                                 </TableCell>
                                             </TableRow>
                                         ))}
@@ -335,7 +334,7 @@ export default function ExpensesIndex({
                                                     />
                                                 </TableCell>
                                             ))}
-                                            <TableCell colSpan={3}>
+                                            <TableCell colSpan={2}>
                                                 {!balance && (
                                                     <PayAllButton
                                                         filters={filters}
@@ -357,10 +356,11 @@ export default function ExpensesIndex({
                                             <ExpenseTitle
                                                 occurrence={occurrence}
                                             />
-                                            <StatusBadge
-                                                status={occurrence.status}
-                                                overdue={occurrence.is_overdue}
-                                            />
+                                            <div className="shrink-0 text-right">
+                                                <PaymentStatus
+                                                    occurrence={occurrence}
+                                                />
+                                            </div>
                                         </div>
                                         <dl className="grid grid-cols-2 gap-2 text-sm">
                                             <dt className="text-muted-foreground">
@@ -393,11 +393,11 @@ export default function ExpensesIndex({
                                                 )}
                                             </dd>
                                         </dl>
-                                        <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center justify-end gap-2">
                                             <PaymentActions
                                                 occurrence={occurrence}
                                             />
-                                            <RowActions
+                                            <ExpenseMenu
                                                 occurrence={occurrence}
                                                 members={members}
                                             />
@@ -578,109 +578,29 @@ function ExpenseTitle({ occurrence }: { occurrence: Occurrence }) {
                         {formatShortDate(occurrence.settlement_proof.date)}
                     </Badge>
                 )}
-                {occurrence.awaits_amount && (
-                    <Badge
-                        variant="outline"
-                        className="border-amber-500/60 text-amber-700 dark:text-amber-400"
-                    >
-                        Valor a definir
-                    </Badge>
-                )}
             </div>
         </div>
     );
 }
 
-function RowActions({
-    occurrence,
-    members,
-}: {
-    occurrence: Occurrence;
-    members: Member[];
-}) {
-    return (
-        <div className="flex items-center justify-end gap-0.5">
-            <OccurrenceDetails occurrence={occurrence} members={members} />
-            {occurrence.can.update && (
-                <ExpenseFormDialog
-                    occurrence={occurrence}
-                    month={occurrence.billing_month}
-                    trigger={
-                        <Button
-                            size="icon"
-                            variant="ghost"
-                            className="size-8"
-                            aria-label={`Editar ${occurrence.title}`}
-                        >
-                            <Pencil className="size-4" />
-                        </Button>
-                    }
-                />
-            )}
-            {occurrence.can.move_to_personal && (
-                <ConfirmDialog
-                    method="post"
-                    destructive={false}
-                    url={expenses.moveToPersonal.url(occurrence.id)}
-                    title="Mover para suas despesas pessoais?"
-                    description={moveToPersonalDescription(occurrence)}
-                    confirmLabel="Mover para pessoais"
-                    trigger={
-                        <Button
-                            size="icon"
-                            variant="ghost"
-                            className="size-8"
-                            title="Mover para despesas pessoais"
-                            aria-label={`Mover ${occurrence.title} para suas despesas pessoais`}
-                        >
-                            <Wallet className="size-4" />
-                        </Button>
-                    }
-                />
-            )}
-            {occurrence.can.delete && (
-                <ConfirmDialog
-                    url={expenses.destroy.url(occurrence.id)}
-                    title="Remover despesa?"
-                    description={
-                        occurrence.source === 'recurring'
-                            ? `“${occurrence.title}” será removida apenas deste mês e não será gerada de novo. Os demais meses não mudam.`
-                            : `“${occurrence.title}” será removida. Esta ação fica registrada no histórico.`
-                    }
-                    confirmLabel="Remover"
-                    trigger={
-                        <Button
-                            size="icon"
-                            variant="ghost"
-                            className="size-8 text-destructive"
-                            aria-label={`Remover ${occurrence.title}`}
-                        >
-                            <Trash2 className="size-4" />
-                        </Button>
-                    }
-                />
-            )}
-        </div>
-    );
-}
-
 /**
- * What moving a household expense to the viewer's personal finances does:
- * it leaves the split and becomes one of their expense entries, in full.
- * Only this month of a recurring expense, and only this installment, change.
+ * Whether it is paid, by whom and when.
  */
-function moveToPersonalDescription(occurrence: Occurrence): string {
-    const description = `“${occurrence.title}” sai da divisão da casa e vira um lançamento em Finanças pessoais › Despesas, com o valor inteiro (${formatMoney(occurrence.amount_cents)}). Só você vai vê-lo.`;
-
-    if (occurrence.source === 'recurring') {
-        return `${description} Só este mês muda: nos outros meses a recorrência continua na casa.`;
-    }
-
-    if (occurrence.installment_number) {
-        return `${description} Só esta parcela muda: as outras continuam na casa.`;
-    }
-
-    return description;
+function PaymentStatus({ occurrence }: { occurrence: Occurrence }) {
+    return (
+        <>
+            <StatusBadge
+                status={occurrence.status}
+                overdue={occurrence.is_overdue}
+                paidLabel={occurrence.payment.paid_label ?? undefined}
+            />
+            {occurrence.paid_at && (
+                <div className="mt-0.5 text-xs text-muted-foreground">
+                    {formatDateTime(occurrence.paid_at)}
+                </div>
+            )}
+        </>
+    );
 }
 
 ExpensesIndex.layout = {

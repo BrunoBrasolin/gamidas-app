@@ -5,10 +5,13 @@ import type { OccurrenceStatus } from '@/types';
 export function StatusBadge({
     status,
     overdue = false,
+    paidLabel = 'Pago',
     className,
 }: {
     status: OccurrenceStatus;
     overdue?: boolean;
+    /** Who paid it ("Pago pela Letícia"), where there is room for it. */
+    paidLabel?: string;
     className?: string;
 }) {
     const variant =
@@ -26,7 +29,7 @@ export function StatusBadge({
         variant
     ];
 
-    const label = { paid: 'Pago', pending: 'Pendente', overdue: 'Vencido' }[
+    const label = { paid: paidLabel, pending: 'Pendente', overdue: 'Vencido' }[
         variant
     ];
 

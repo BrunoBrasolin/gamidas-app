@@ -141,6 +141,36 @@ class HouseholdSettlementTest extends TestCase
                 ->where('occurrences.data.0.settlement_proof.member', null));
     }
 
+    public function test_only_last_month_is_brought_up_as_left_open(): void
+    {
+        $this->createExpense($this->leticia, 10_000, Month::parse('2026-10'));
+        $this->createExpense($this->leticia, 1_000, Month::parse('2026-11'));
+        $this->createExpense($this->leticia, 2_000, Month::parse('2026-12'));
+
+        $this->actingAs($this->bruno)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('balance.earlier', [['month' => '2026-11', 'net_cents' => 800]])
+                ->has('upcoming', 2)
+                ->where('upcoming.0.billing_month', '2026-11'));
+
+        // The cut follows today, not the month on screen.
+        $this->actingAs($this->bruno)
+            ->get(route('expenses.index', ['month' => '2027-01']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('balance.earlier', [
+                    ['month' => '2026-11', 'net_cents' => 800],
+                    ['month' => '2026-12', 'net_cents' => 1_600],
+                ]));
+
+        // An old month still shows its own balance when opened.
+        $this->actingAs($this->bruno)
+            ->get(route('expenses.index', ['month' => '2026-10']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('balance.net_cents', 8_000)
+                ->where('balance.earlier', []));
+    }
+
     public function test_only_who_owes_the_difference_settles(): void
     {
         [$brunos] = $this->bothWays();

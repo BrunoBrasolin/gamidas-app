@@ -47,6 +47,7 @@ class DashboardController extends Controller
         $upcoming = ExpenseOccurrence::query()
             ->visibleTo($user)
             ->where('status', OccurrenceStatus::Pending)
+            ->where('billing_month', '>=', Month::oldestFollowedUp()->toDateString())
             ->where('due_date', '<=', Date::today()->addDays((int) config('finance.upcoming_days'))->toDateString())
             ->with(ExpensePresenter::RELATIONS)
             ->orderBy('due_date')

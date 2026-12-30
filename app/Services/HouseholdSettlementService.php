@@ -31,11 +31,6 @@ use Illuminate\Validation\ValidationException;
  */
 final class HouseholdSettlementService
 {
-    /**
-     * Earlier months looked at for a balance left open.
-     */
-    private const EARLIER_MONTHS = 12;
-
     public function __construct(
         private readonly PaymentService $payments,
         private readonly AuditLogger $audit,
@@ -59,8 +54,11 @@ final class HouseholdSettlementService
         }
 
         $month = $month->startOfMonth();
+        // Earlier months are listed from last month on; the month on screen
+        // always counts, however old it is.
+        $from = Month::oldestFollowedUp()->min($month);
         $open = $this->openExpenses($user, $partner)
-            ->whereBetween('billing_month', [$month->subMonthsNoOverflow(self::EARLIER_MONTHS)->toDateString(), $month->toDateString()])
+            ->whereBetween('billing_month', [$from->toDateString(), $month->toDateString()])
             ->with('shares')
             ->orderBy('billing_month')
             ->get()

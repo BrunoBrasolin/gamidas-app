@@ -22,6 +22,15 @@ final class Month
     }
 
     /**
+     * The oldest month whose open expenses the app still brings up: the one
+     * before the current month. Older ones are only seen on their own month.
+     */
+    public static function oldestFollowedUp(): CarbonImmutable
+    {
+        return self::current()->subMonthNoOverflow();
+    }
+
+    /**
      * Parse a "YYYY-MM" string into the first day of that month.
      */
     public static function parse(string $value): CarbonImmutable

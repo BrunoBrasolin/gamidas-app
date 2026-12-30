@@ -292,8 +292,8 @@ export default function Dashboard({
                         <CardHeader>
                             <CardTitle>Próximos vencimentos</CardTitle>
                             <CardDescription>
-                                Despesas pendentes vencidas ou vencendo nos
-                                próximos dias
+                                Despesas pendentes desde o mês passado, vencidas
+                                ou vencendo nos próximos dias
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
